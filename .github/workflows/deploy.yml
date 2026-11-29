@@ -1,7 +1,9 @@
 name: Deploy
 
 # Deploys Strapi to the VPS: on every push to main, and by hand from
-# Actions → Deploy → "Run workflow".
+# Actions → Deploy → "Run workflow". The image is built here on GitHub and pushed to
+# GHCR; the VPS only pulls it and swaps the container, so it never builds (the admin
+# panel build took ~6 minutes of the VPS's CPU and RAM).
 on:
   push:
     branches: [main]
@@ -9,6 +11,10 @@ on:
 
 permissions:
   contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/ketaheadq/keta-academy-strapi
 
 # Never run two deploys on the server at once; a newer push waits for the running one.
 concurrency:
@@ -30,9 +36,43 @@ jobs:
       - name: Run Biome
         run: biome ci .
 
+  image:
+    name: Build image
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:main
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          # Reuse layers (yarn install) between runs.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
   deploy:
     name: Deploy to VPS
-    needs: lint
+    needs: image
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -50,20 +90,30 @@ jobs:
             exit 1
           fi
 
-      - name: Back up the database, pull and restart
+      - name: Pull the image, back up the database and restart
         uses: appleboy/ssh-action@v1.0.3
         env:
           DEPLOY_DIR: ${{ vars.STRAPI_DEPLOY_DIR }}
+          STRAPI_IMAGE: ${{ env.IMAGE }}:${{ github.sha }}
+          # Short-lived token of this run, only used to pull the image; it expires with the job.
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT }}
-          envs: DEPLOY_DIR
+          envs: DEPLOY_DIR,STRAPI_IMAGE,GHCR_USER,GHCR_TOKEN
           command_timeout: 30m
           script: |
             set -eo pipefail
             cd "${DEPLOY_DIR/#\~/$HOME}"
+
+            echo "== Pull image $STRAPI_IMAGE"
+            # The running site is untouched until the swap below.
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null
+            docker pull "$STRAPI_IMAGE"
+            docker logout ghcr.io >/dev/null
 
             echo "== Database backup"
             # Uses the same DATABASE_* settings as Strapi (.env), so it works both for the
@@ -86,17 +136,20 @@ jobs:
             # Keep the 14 newest backups.
             ls -1t backups/strapi-*.sql.gz | tail -n +15 | xargs -r rm --
 
-            echo "== Pull"
+            echo "== Pull repo (docker-compose.yml and other server files)"
             git pull --ff-only origin main
             git log --oneline -1
 
-            echo "== Build and restart"
-            docker compose up -d --build
+            echo "== Restart with the new image"
+            export STRAPI_IMAGE
+            docker compose up -d --no-build
 
             echo "== Health check"
             for _ in $(seq 1 60); do
               if curl -fsS -o /dev/null http://127.0.0.1:1337/_health; then
                 echo "Strapi is up"
+                # Keep this image and the previous one (for a rollback), remove older ones.
+                docker images "${STRAPI_IMAGE%:*}" --format '{{.Repository}}:{{.Tag}}'                   | grep -vx -e "$STRAPI_IMAGE" -e "${STRAPI_IMAGE%:*}:main"                   | tail -n +2 | xargs -r docker rmi >/dev/null 2>&1 || true
                 docker image prune -f >/dev/null
                 exit 0
               fi
