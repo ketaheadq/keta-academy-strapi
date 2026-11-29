@@ -170,6 +170,10 @@ class StrapiClient:
 
 # ─── YouTube Çalma Listesi Çıkarma ──────────────────────────────────────────
 
+# Listede görünen ama gizli/silinmiş videolar: listeyi eksik ve sorunlu yapar.
+HIDDEN_VIDEOS: List[str] = []
+
+
 def extract_playlist_videos(playlist_url: str, clean_titles: bool = True) -> List[Dict[str, str]]:
     """yt-dlp kullanarak çalma listesindeki tüm videoları çeker."""
     ydl_opts = {
@@ -178,6 +182,7 @@ def extract_playlist_videos(playlist_url: str, clean_titles: bool = True) -> Lis
         "extractor_args": {"youtube": {"lang": ["tr"]}},
     }
     videos = []
+    HIDDEN_VIDEOS.clear()
     print(f"🔍 YouTube çalma listesi taranıyor: {playlist_url}...")
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(playlist_url, download=False)
@@ -188,7 +193,8 @@ def extract_playlist_videos(playlist_url: str, clean_titles: bool = True) -> Lis
             raw_title = (entry.get("title") or "").strip()
             # Gizli/silinmiş videolar: başlıksız ya da '[Private video]' gibi yer tutucular
             if not raw_title or re.fullmatch(r"\[(?:private|deleted|gizli|silinmiş)[^\]]*\]", raw_title, re.IGNORECASE):
-                print(f"⏭  Kullanılamayan video atlandı: {entry.get('id') or entry.get('url') or '?'}")
+                HIDDEN_VIDEOS.append(entry.get("id") or entry.get("url") or "?")
+                print(f"⚠️  Gizli ya da silinmiş video: {HIDDEN_VIDEOS[-1]}")
                 continue
             video_url = entry.get("url") or ""
             if not video_url.startswith("http"):
@@ -254,7 +260,7 @@ def annotate_embed(videos: List[Dict[str, str]]) -> List[Dict[str, str]]:
         if status != EMBED_OK:
             bad.append(v)
     if bad:
-        print(f"\n⚠️  {len(bad)}/{len(videos)} video sitede OYNATILAMAZ, bunlar derse dönüştürülmemeli:")
+        print(f"\n⚠️  {len(bad)}/{len(videos)} video sitede OYNATILAMAZ:")
         for v in bad:
             print(f"   ⚠️  {v['raw_title'] if v.get('raw_title') else v['title']}  ({v['url']}): {EMBED_LABEL[v['embeddable']]}")
         if len(bad) == len(videos):
@@ -263,6 +269,22 @@ def annotate_embed(videos: List[Dict[str, str]]) -> List[Dict[str, str]]:
     else:
         print(f"✅ {len(videos)} videonun hepsi sitede oynatılabilir.\n")
     return bad
+
+
+def playlist_problems(bad: List[Dict[str, str]]) -> List[str]:
+    """Listeyi aktarılamaz yapan sorunlar: gömülemeyen ya da gizli/silinmiş tek bir video bile yeter."""
+    problems = []
+    if bad:
+        problems.append(f"{len(bad)} video sitede oynatılamıyor")
+    if HIDDEN_VIDEOS:
+        problems.append(f"{len(HIDDEN_VIDEOS)} video gizli ya da silinmiş")
+    return problems
+
+
+def reject_playlist(problems: List[str]) -> None:
+    print("⛔ BU LİSTE AKTARILAMAZ: " + "; ".join(problems) + ".", file=sys.stderr)
+    print("   Kural: listedeki tek bir video bile sorunluysa listenin tamamı reddedilir. "
+          "Aynı konular için bütün videoları sitede oynayan başka bir liste bulun.", file=sys.stderr)
 
 
 def read_csv_videos(csv_path: str) -> List[Dict[str, str]]:
@@ -338,12 +360,23 @@ def main():
     parser.add_argument("--dry-run", action="store_true", default=False, help="Strapi'ye yazmadan ne yapılacağını listeler")
     parser.add_argument("--yes", action="store_true", default=False, help="localhost dışındaki bir Strapi'ye yazmayı onaylar")
     parser.add_argument("--keep-titles", action="store_true", default=False, help="YouTube başlıklarını temizlemeden orijinal tutar")
-    parser.add_argument("--allow-unembeddable", action="store_true", default=False, help="Sitede gömülemeyen videoları da derse dönüştürür (önerilmez)")
     parser.add_argument("--check-course", metavar="KURS_SLUG", help="Kurstaki derslerin videolarının sitede oynatılabilir olup olmadığını kontrol eder; hiçbir şey yazmaz")
     parser.add_argument("--strapi-url", default=os.environ.get("STRAPI_URL"), help="Strapi adresi (varsayılan: STRAPI_URL env)")
     parser.add_argument("--strapi-token", default=os.environ.get("STRAPI_TOKEN"), help="Strapi API Token (varsayılan: STRAPI_TOKEN env)")
+    parser.add_argument("--canli", action="store_true", default=False,
+                        help="Canlı sunucuyu kullan: STRAPI_URL_PROD (varsayılan https://admin.ketalearn.cloud) ve STRAPI_TOKEN_PROD")
 
     args = parser.parse_args()
+
+    if args.canli:
+        # Canlı ayarlar yerelinkilerden ayrı tutulur: yanlışlıkla canlıya yazmak zorlaşır
+        args.strapi_url = os.environ.get("STRAPI_URL_PROD") or "https://admin.ketalearn.cloud"
+        args.strapi_token = os.environ.get("STRAPI_TOKEN_PROD")
+        if not args.fetch_only and not args.strapi_token:
+            print("HATA: --canli için STRAPI_TOKEN_PROD tanımlı değil (.env ya da ortam değişkeni). "
+                  "Strapi admin → Settings → API Tokens'tan Full access bir token oluşturun.", file=sys.stderr)
+            sys.exit(1)
+        print(f"Canlı sunucu: {args.strapi_url}", file=sys.stderr)
 
     playlist_url = args.playlist or args.playlist_pos
 
@@ -353,8 +386,12 @@ def main():
             print("HATA: --fetch-only için çalma listesi URL'si ve --save-csv <dosya> gerekir.", file=sys.stderr)
             sys.exit(1)
         videos = extract_playlist_videos(playlist_url, clean_titles=not args.keep_titles)
-        annotate_embed(videos)
+        problems = playlist_problems(annotate_embed(videos))
         write_csv(args.save_csv, videos, args.course or "")
+        if problems:
+            reject_playlist(problems)
+            sys.exit(2)
+        print("✅ Liste aktarılabilir: bütün videolar sitede oynatılabiliyor.")
         return
 
     if not args.strapi_url or not args.strapi_token:
@@ -443,16 +480,12 @@ def main():
     else:
         videos = read_csv_videos(args.csv)
 
-    # 4. Gömülebilirlik: sitede oynatılamayacak videolar derse dönüştürülmez (aktarım anında yeniden
-    #    bakılır; kanal sahibi ayarı sonradan değiştirmiş olabilir)
-    bad = annotate_embed(videos)
-    if bad and not args.allow_unembeddable:
-        videos = [v for v in videos if v.get("embeddable") == EMBED_OK]
-        print(f"⏭  Gömülemeyen {len(bad)} video atlanıyor; {len(videos)} video aktarılacak. "
-              f"(Yine de eklemek için --allow-unembeddable)\n")
-        if not videos:
-            print("HATA: Aktarılacak oynatılabilir video kalmadı.", file=sys.stderr)
-            sys.exit(1)
+    # 4. Gömülebilirlik: tek bir video bile sitede oynamıyorsa (ya da listede gizli/silinmiş video
+    #    varsa) liste hiç aktarılmaz. Aktarım anında yeniden bakılır: kanal sahibi ayarı değiştirmiş olabilir.
+    problems = playlist_problems(annotate_embed(videos))
+    if problems:
+        reject_playlist(problems)
+        sys.exit(2)
 
     # 5. İsteğe bağlı CSV kaydı
     if args.save_csv:

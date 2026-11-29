@@ -20,6 +20,8 @@ Bütün Strapi işlemleri `scripts/import-playlist.py` üzerinden yapılır (Pyt
 - `STRAPI_URL`: Strapi kök adresi, sonunda `/api` olmadan. `STRAPI_TOKEN`: Strapi admin → Settings → API Tokens'tan alınan token. Betik ortam değişkenlerini, yoksa çalışılan klasördeki ve üst klasörlerdeki `.env` dosyasını okur.
 - **Token'ı sohbete yazma**, komut satırına da düz metin olarak koyma. Bir dosyadan oku (`STRAPI_TOKEN="$(cat token.txt)"`) ya da kullanıcıdan ortam değişkenine koymasını iste.
 - **Hedefi her zaman söyle.** Betik ilk satırda `🌐 Strapi: <adres>` basar ve localhost değilse `(UZAK SUNUCU)` yazar. Uzak sunucuya yazmak için `--yes` gerekir. Bunu yalnızca kullanıcı o sunucuya yazmayı bu konuşmada açıkça onayladıktan sonra ekle. Kullanıcı hangi ortamı istediğini söylemediyse yerel Strapi'yi öner.
+- **Canlı sunucu: `--canli`.** Her komuta `--canli` eklenince betik `STRAPI_URL_PROD` (varsayılan `https://admin.ketalearn.cloud`) ve `STRAPI_TOKEN_PROD` ayarlarını kullanır ve `Canlı sunucu: …` yazar. Yerel ayarlarla (`STRAPI_URL`, `STRAPI_TOKEN`) karışmaz. Canlıya yazmak için yine `--yes` gerekir. `STRAPI_TOKEN_PROD` yoksa kullanıcıdan admin panelinde Full access bir API token oluşturup `.env`'e yazmasını iste.
+- **Birden çok liste:** kullanıcı bir kurs için birkaç liste verdiyse sırayla `--fetch-only` ile tara. İlk temiz listede dur, diğerlerine bakma. Hiçbiri temiz değilse ya da temiz liste çok eksikse (ör. birkaç video), YouTube'da aynı sınıf ve ders için başka liste ara ve aynı kontrolden geçir. Seçimini ve sebebini kullanıcıya söyle.
 - Bu repodaki `strapi/.env` gerçek bir veritabanını gösterebilir. Strapi'yi yerelde denemek için üst klasördeki `compose.yaml` ile Docker yığınını kullan; o kendi Postgres'ini kullanır.
 
 ## Akış
@@ -36,9 +38,14 @@ Bütün Strapi işlemleri `scripts/import-playlist.py` üzerinden yapılır (Pyt
    ```
    py scripts/import-playlist.py --fetch-only --keep-titles --playlist "<URL>" --save-csv <çalışma>/ham.csv
    ```
-   Çalışma klasörü olarak repo dışında bir klasör kullan (ör. oturumun scratchpad'i). Gizli ya da silinmiş videolar `⏭ Kullanılamayan video atlandı` diye atlanır; kaç tane olduğunu kullanıcıya söyle.
+   Çalışma klasörü olarak repo dışında bir klasör kullan (ör. oturumun scratchpad'i). CSV sütunları şunlardır: `url, raw_title, title, slug, description, metaTitle, metaDescription, keywords, embeddable`.
 
-   **Gömülebilirlik (her şeyden önce):** betik her videonun sitede oynatılıp oynatılamayacağını (YouTube gömme izni) kontrol eder ve CSV'ye `embeddable` sütununu yazar (`evet` / `hayır` / `kaldırılmış` / `bilinmiyor`). `⚠️ … sitede OYNATILAMAZ` uyarısı çıkarsa **devam etme**: kullanıcıya kaç videonun ve hangilerinin gömülemediğini söyle, bu videoları plandan çıkar ve onay iste. Videoların çoğu gömülemiyorsa (kanal gömmeyi kapatmış) listeyi hiç aktarmamayı öner. Aktarım sırasında betik gömülemeyen videoları zaten atlar; `--allow-unembeddable` yalnızca kullanıcı açıkça isterse kullanılır. Mevcut bir kursu denetlemek için: `py scripts/import-playlist.py --check-course <kurs-slug>`. CSV sütunları şunlardır: `url, raw_title, title, slug, description, metaTitle, metaDescription, keywords`.
+   **Liste kuralı, her şeyden önce: listenin tamamı temiz değilse aktarma.** Betik her videonun sitede oynatılıp oynatılamayacağını (YouTube gömme izni) kontrol eder ve sonucu `embeddable` sütununa yazar (`evet` / `hayır` / `kaldırılmış` / `bilinmiyor`). Listede gizli ya da silinmiş video varsa onu da sayar.
+   - **Tek bir video bile** sitede oynamıyorsa ya da gizli/silinmişse betik `⛔ BU LİSTE AKTARILAMAZ` der ve 2 koduyla çıkar. O zaman **dur.** Kullanıcıya kaç videonun, hangi sebeple sorunlu olduğunu söyle ve listenin reddedildiğini bildir. Videoları tek tek ayıklayıp kalanını aktarmayı **önerme**: yarım bir seri kursta delik bırakır. Aynı konular için bütün videoları oynayan başka bir liste bulmayı öner.
+   - Betik bu kuralı aktarım sırasında da yeniden uygular ve Strapi'ye hiçbir şey yazmadan durur. Bu kuralı aşan bir seçenek yok.
+   - Sorun çıkmazsa `✅ Liste aktarılabilir` der; 4. adıma geç.
+
+   Mevcut bir kursun videolarını denetlemek için: `py scripts/import-playlist.py --check-course <kurs-slug>`.
 
 4. **Başlıkları ve alanları yaz.** `ham.csv`'yi okuyup aynı sütunlarla `dersler.csv` yaz. Satır sırası, kurstaki ders sırasıdır. Kurallar aşağıda ("Başlık kuralları" ve "Diğer alanlar").
 
