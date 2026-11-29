@@ -1,12 +1,11 @@
 name: Deploy
 
-# Deploys Strapi to the VPS: on every push to main, and by hand from
-# Actions → Deploy → "Run workflow". The image is built here on GitHub and pushed to
-# GHCR; the VPS only pulls it and swaps the container, so it never builds (the admin
-# panel build took ~6 minutes of the VPS's CPU and RAM).
+# Deploys Strapi to the VPS only by hand: Actions → Deploy → "Run workflow" (branch main).
+# Pushes to main don't deploy (the separate Lint workflow still checks them).
+# The image is built here on GitHub and pushed to GHCR; the VPS only pulls it and swaps
+# the container, so it never builds (the admin panel build took ~6 minutes of the VPS's
+# CPU and RAM).
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -39,6 +38,8 @@ jobs:
   image:
     name: Build image
     needs: lint
+    # Only main is deployed; the server also pulls main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
