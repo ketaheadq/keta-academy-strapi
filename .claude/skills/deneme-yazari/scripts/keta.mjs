@@ -6,6 +6,9 @@
  * Settings (a variable already set in the shell wins over the file):
  *   KETA_API_URL        Strapi root address, without /api (default http://localhost:1337)
  *   SORU_YAZARI_TOKEN   the API token (same value as on the server)
+ * With --canli (or KETA_HEDEF=canli) the live server is used instead:
+ *   KETA_API_URL_PROD        live Strapi address (default https://admin.ketalearn.cloud)
+ *   SORU_YAZARI_TOKEN_PROD   the live server's token
  * They are also read from an env file: --env <file>, else KETA_ENV_FILE, else ENV_PATH
  * (the variable Strapi itself uses to start with another file), else ./.env.
  */
@@ -55,16 +58,32 @@ const setting = (name) => process.env[name] || fileEnv[name] || "";
 const source = (name) =>
 	process.env[name] ? "terminal" : fileEnv[name] ? ENV_FILE : "yok";
 
-const API = (setting("KETA_API_URL") || "http://localhost:1337")
+/** Live server instead of the local one: --canli on any command, or KETA_HEDEF=canli. */
+const LIVE =
+	flags.canli === true ||
+	setting("KETA_HEDEF").trim().toLocaleLowerCase("tr-TR") === "canli";
+const URL_SETTING = LIVE ? "KETA_API_URL_PROD" : "KETA_API_URL";
+const TOKEN_SETTING = LIVE ? "SORU_YAZARI_TOKEN_PROD" : "SORU_YAZARI_TOKEN";
+const DEFAULT_URL = LIVE
+	? "https://admin.ketalearn.cloud"
+	: "http://localhost:1337";
+
+const API = (setting(URL_SETTING) || DEFAULT_URL)
 	.replace(/\/+$/, "")
 	.replace(/\/api$/, "");
-const TOKEN = setting("SORU_YAZARI_TOKEN").trim();
+const TOKEN = setting(TOKEN_SETTING).trim();
+
+// Say it on every live run, so a draft never lands on the live site unnoticed.
+if (LIVE && positional[0] && !["yardim", "help"].includes(positional[0]))
+	console.error(`Canlı sunucu: ${API}`);
 
 const HELP = `KetaLearn soru yazarı
 
 Ayarlar
   ayarlar                                                 Kullanılan adres, token ve env dosyası; sunucuya bağlantıyı dener
   --env <dosya> (her komutta)                             Ayarları bu env dosyasından oku (varsayılan ./.env)
+  --canli (her komutta)                                   Canlı sunucuyu kullan: KETA_API_URL_PROD
+                                                          (varsayılan https://admin.ketalearn.cloud) ve SORU_YAZARI_TOKEN_PROD
 
 Okuma
   katalog [--ders <slug>] [--sinif <slug>] [--q <metin>]   Sınav türleri, dersler, sınıflar, konular (+ bağlı ders videoları)
@@ -120,7 +139,7 @@ const print = (value) => console.log(JSON.stringify(value, null, 2));
 async function call(method, path, { json, form, query } = {}) {
 	if (!TOKEN)
 		die(
-			`SORU_YAZARI_TOKEN bulunamadı: terminalde yok, ${ENV_FILE ? `${ENV_FILE} içinde de yok` : ".env dosyası da yok"}. "ayarlar" komutuyla kontrol edin.`,
+			`${TOKEN_SETTING} bulunamadı: terminalde yok, ${ENV_FILE ? `${ENV_FILE} içinde de yok` : ".env dosyası da yok"}. "ayarlar" komutuyla kontrol edin.`,
 		);
 	const url = new URL(`${API}/api/soru-yazari${path}`);
 	for (const [k, v] of Object.entries(query ?? {}))
@@ -491,18 +510,19 @@ switch (command) {
 		const masked = TOKEN
 			? `${TOKEN.slice(0, 4)}…${TOKEN.slice(-4)} (${TOKEN.length} karakter)`
 			: "yok";
-		console.log(`Env dosyası:        ${ENV_FILE ?? "yok"}`);
+		console.log(`Hedef:                   ${LIVE ? "CANLI sunucu" : "yerel sunucu"}`);
+		console.log(`Env dosyası:             ${ENV_FILE ?? "yok"}`);
 		console.log(
-			`KETA_API_URL:       ${API}  (kaynak: ${setting("KETA_API_URL") ? source("KETA_API_URL") : "varsayılan"})`,
+			`${`${URL_SETTING}:`.padEnd(25)}${API}  (kaynak: ${setting(URL_SETTING) ? source(URL_SETTING) : "varsayılan"})`,
 		);
 		console.log(
-			`SORU_YAZARI_TOKEN:  ${masked}  (kaynak: ${source("SORU_YAZARI_TOKEN")})`,
+			`${`${TOKEN_SETTING}:`.padEnd(25)}${masked}  (kaynak: ${source(TOKEN_SETTING)})`,
 		);
 		if (!TOKEN)
 			die("Token yok: terminalde tanımlayın ya da env dosyasına yazın");
 		const { ok, status } = await call("GET", "/katalog");
 		if (!ok) die(`Sunucu HTTP ${status} döndü`);
-		console.log(`Bağlantı:           tamam (${API}/api/soru-yazari/katalog)`);
+		console.log(`Bağlantı:                tamam (${API}/api/soru-yazari/katalog)`);
 		break;
 	}
 	case undefined:
