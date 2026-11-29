@@ -20,7 +20,19 @@ Bütün işlemler `scripts/keta.mjs` üzerinden yapılır (Node 18+, bağımlıl
 
 CLI bunları sırayla şuradan okur: terminaldeki ortam değişkeni → `--env <dosya>` → `KETA_ENV_FILE` → `ENV_PATH` → çalışılan klasördeki `.env`. Strapi reposunda çalışıyorsan, sunucunun kendi `.env`'i okunur ve token kendiliğinden eşleşir.
 
-**İlk iş `node keta.mjs ayarlar` çalıştır.** Hangi dosyanın, adresin ve token'ın (maskeli) kullanıldığını gösterir ve sunucuya bağlanmayı dener.
+### Yerel mi, canlı mı
+
+Varsayılan hedef **yerel** sunucudur. **Canlı** sunucuya (ketalearn.cloud) yazmak için her komuta `--canli` ekle. O zaman CLI şu iki ayarı kullanır:
+- `KETA_API_URL_PROD`: varsayılanı `https://admin.ketalearn.cloud`,
+- `SORU_YAZARI_TOKEN_PROD`: canlı sunucunun token'ı.
+
+Bu ayarlar da aynı `.env` dosyasında durur. `KETA_HEDEF=canli` yazmak da aynı işi görür. Canlıda her komut, stderr'e `Canlı sunucu: …` satırını yazar.
+
+- **Hedefi kullanıcıya sor.** Kullanıcı belirtmediyse sor, varsayılan olarak yereli öner. Canlıya ancak kullanıcı bu konuşmada "canlıya" dediyse `--canli` ile git.
+- **Bir denemenin bütün komutları aynı hedefte çalışmalı.** `katalog`, `dersler`, `kontrol` ve `gonder` hep yerelde ya da hep canlıda. Yerelin konu slug'ları ve medya id'leri canlıda geçersizdir.
+- **Canlıda da deneme yalnızca taslak olarak kaydedilir.** Yayınlamak hocanın işidir. Teslimde admin linkinin canlı panele gittiğini söyle.
+
+**İlk iş `node keta.mjs ayarlar` çalıştır** (canlı için `node keta.mjs ayarlar --canli`). Hedefi, hangi dosyanın, adresin ve token'ın (maskeli) kullanıldığını gösterir ve sunucuya bağlanmayı dener.
 
 - "bağlanılamadı": adres yanlış ya da sunucu kapalı.
 - 403: token, sunucunun başlatıldığı env dosyasındakiyle aynı değil. Kullanıcı sunucuyu başka bir env dosyasıyla başlattıysa (ör. `ENV_PATH=.env.local yarn develop`), her komuta `--env <o dosya>` ekle. Token sonradan değiştiyse sunucu yeniden başlatılmalı.
