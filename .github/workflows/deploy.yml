@@ -1,0 +1,107 @@
+name: Deploy
+
+# Deploys Strapi to the VPS: on every push to main, and by hand from
+# Actions → Deploy → "Run workflow".
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never run two deploys on the server at once; a newer push waits for the running one.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  lint:
+    name: Biome
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Reads the @biomejs/biome version from yarn.lock, same as lint.yml.
+      - name: Setup Biome
+        uses: biomejs/setup-biome@v2
+
+      - name: Run Biome
+        run: biome ci .
+
+  deploy:
+    name: Deploy to VPS
+    needs: lint
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Check settings
+        env:
+          DEPLOY_DIR: ${{ vars.STRAPI_DEPLOY_DIR }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+        run: |
+          if [ -z "$DEPLOY_DIR" ]; then
+            echo "::error::Repo variable STRAPI_DEPLOY_DIR is not set (Settings → Secrets and variables → Actions → Variables), e.g. ~/strapi"
+            exit 1
+          fi
+          if [ -z "$SSH_HOST" ]; then
+            echo "::error::SSH_HOST / SSH_USER / SSH_KEY / SSH_PORT secrets are missing for this repo"
+            exit 1
+          fi
+
+      - name: Back up the database, pull and restart
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          DEPLOY_DIR: ${{ vars.STRAPI_DEPLOY_DIR }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          envs: DEPLOY_DIR
+          command_timeout: 30m
+          script: |
+            set -eo pipefail
+            cd "${DEPLOY_DIR/#\~/$HOME}"
+
+            echo "== Database backup"
+            # Uses the same DATABASE_* settings as Strapi (.env), so it works both for the
+            # Postgres container in docker-compose.yml and for an external database.
+            mkdir -p backups
+            backup="backups/strapi-$(date +%Y%m%d-%H%M%S).sql.gz"
+            network=""
+            if docker network inspect strapi-network >/dev/null 2>&1; then network="--network strapi-network"; fi
+            docker run --rm --env-file .env $network postgres:17 sh -c '
+              if [ "$DATABASE_SSL" = "true" ]; then export PGSSLMODE=require; fi
+              PGPASSWORD="$DATABASE_PASSWORD" pg_dump --no-owner --no-privileges \
+                -h "${DATABASE_HOST:-postgres}" -p "${DATABASE_PORT:-5432}" \
+                -U "$DATABASE_USERNAME" -d "$DATABASE_NAME"
+            ' | gzip > "$backup"
+            # An empty dump means the backup failed: stop before touching the running site.
+            if [ "$(gzip -dc "$backup" | head -c 100 | wc -c)" -lt 100 ]; then
+              echo "Backup is empty, deploy stopped"; rm -f "$backup"; exit 1
+            fi
+            echo "Saved $backup ($(du -h "$backup" | cut -f1))"
+            # Keep the 14 newest backups.
+            ls -1t backups/strapi-*.sql.gz | tail -n +15 | xargs -r rm --
+
+            echo "== Pull"
+            git pull --ff-only origin main
+            git log --oneline -1
+
+            echo "== Build and restart"
+            docker compose up -d --build
+
+            echo "== Health check"
+            for _ in $(seq 1 60); do
+              if curl -fsS -o /dev/null http://127.0.0.1:1337/_health; then
+                echo "Strapi is up"
+                docker image prune -f >/dev/null
+                exit 0
+              fi
+              sleep 5
+            done
+            echo "Strapi did not come up within 5 minutes"
+            docker compose logs --tail 80 strapi
+            exit 1
