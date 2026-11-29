@@ -208,6 +208,63 @@ def extract_playlist_videos(playlist_url: str, clean_titles: bool = True) -> Lis
     return videos
 
 
+# ─── Gömülebilirlik (embed) kontrolü ─────────────────────────────────────────
+# Sitede dersler YouTube oynatıcısı gömülerek (iframe) gösterilir. Kanal sahibi "başka sitelerde
+# oynatmayı" kapattıysa video sitede açılmaz; böyle bir ders yüklenmemelidir.
+
+EMBED_OK, EMBED_BLOCKED, EMBED_GONE, EMBED_UNKNOWN = "evet", "hayır", "kaldırılmış", "bilinmiyor"
+EMBED_LABEL = {
+    EMBED_OK: "gömülebilir",
+    EMBED_BLOCKED: "kanal sahibi başka sitelerde oynatmayı kapatmış",
+    EMBED_GONE: "video kaldırılmış ya da gizli",
+    EMBED_UNKNOWN: "kontrol edilemedi",
+}
+
+
+def check_embed(video_url: str) -> str:
+    """YouTube oEmbed: 200 gömülebilir, 401/403 gömme kapalı, 400/404 video yok. Belirsizse yt-dlp'ye sorar."""
+    oembed = "https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote(video_url, safe="")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(oembed, headers={"User-Agent": "Mozilla/5.0"}), timeout=15):
+            return EMBED_OK
+    except urllib.error.HTTPError as err:
+        if err.code in (401, 403):
+            return EMBED_BLOCKED
+        if err.code in (400, 404):
+            return EMBED_GONE
+    except Exception:
+        pass
+    try:
+        with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "skip_download": True}) as ydl:
+            info = ydl.extract_info(video_url, download=False)
+        return EMBED_OK if info.get("playable_in_embed") else EMBED_BLOCKED
+    except Exception:
+        return EMBED_UNKNOWN
+
+
+def annotate_embed(videos: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    """Her videoya 'embeddable' alanını yazar ve gömülemeyenleri listeler; o listeyi döndürür."""
+    from concurrent.futures import ThreadPoolExecutor
+    print(f"🔎 {len(videos)} videonun sitede gömülebilirliği kontrol ediliyor...")
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(lambda v: check_embed(v["url"]), videos))
+    bad = []
+    for v, status in zip(videos, results):
+        v["embeddable"] = status
+        if status != EMBED_OK:
+            bad.append(v)
+    if bad:
+        print(f"\n⚠️  {len(bad)}/{len(videos)} video sitede OYNATILAMAZ, bunlar derse dönüştürülmemeli:")
+        for v in bad:
+            print(f"   ⚠️  {v['raw_title'] if v.get('raw_title') else v['title']}  ({v['url']}): {EMBED_LABEL[v['embeddable']]}")
+        if len(bad) == len(videos):
+            print("   ⚠️  Listedeki hiçbir video gömülemiyor: büyük ihtimalle kanalın tamamında gömme kapalı.")
+        print()
+    else:
+        print(f"✅ {len(videos)} videonun hepsi sitede oynatılabilir.\n")
+    return bad
+
+
 def read_csv_videos(csv_path: str) -> List[Dict[str, str]]:
     """CSV dosyasından videoları okur."""
     videos = []
@@ -226,7 +283,8 @@ def read_csv_videos(csv_path: str) -> List[Dict[str, str]]:
                 "description": row.get("description") or row.get("aciklama") or "",
                 "metaTitle": row.get("metaTitle") or "",
                 "metaDescription": row.get("metaDescription") or "",
-                "keywords": row.get("keywords") or ""
+                "keywords": row.get("keywords") or "",
+                "embeddable": (row.get("embeddable") or "").strip(),
             })
     return videos
 
@@ -237,7 +295,7 @@ def write_csv(path: str, videos: List[Dict[str, str]], course_title: str) -> Non
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     with open(csv_path, "w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(["url", "raw_title", "title", "slug", "description", "metaTitle", "metaDescription", "keywords"])
+        writer.writerow(["url", "raw_title", "title", "slug", "description", "metaTitle", "metaDescription", "keywords", "embeddable"])
         for v in videos:
             seo = build_seo(
                 v["title"],
@@ -256,6 +314,7 @@ def write_csv(path: str, videos: List[Dict[str, str]], course_title: str) -> Non
                 seo["metaTitle"],
                 seo["metaDescription"],
                 seo["keywords"],
+                v.get("embeddable", ""),
             ])
     print(f"💾 CSV dosyası kaydedildi: {path} ({len(videos)} video)\n")
 
@@ -279,6 +338,8 @@ def main():
     parser.add_argument("--dry-run", action="store_true", default=False, help="Strapi'ye yazmadan ne yapılacağını listeler")
     parser.add_argument("--yes", action="store_true", default=False, help="localhost dışındaki bir Strapi'ye yazmayı onaylar")
     parser.add_argument("--keep-titles", action="store_true", default=False, help="YouTube başlıklarını temizlemeden orijinal tutar")
+    parser.add_argument("--allow-unembeddable", action="store_true", default=False, help="Sitede gömülemeyen videoları da derse dönüştürür (önerilmez)")
+    parser.add_argument("--check-course", metavar="KURS_SLUG", help="Kurstaki derslerin videolarının sitede oynatılabilir olup olmadığını kontrol eder; hiçbir şey yazmaz")
     parser.add_argument("--strapi-url", default=os.environ.get("STRAPI_URL"), help="Strapi adresi (varsayılan: STRAPI_URL env)")
     parser.add_argument("--strapi-token", default=os.environ.get("STRAPI_TOKEN"), help="Strapi API Token (varsayılan: STRAPI_TOKEN env)")
 
@@ -292,6 +353,7 @@ def main():
             print("HATA: --fetch-only için çalma listesi URL'si ve --save-csv <dosya> gerekir.", file=sys.stderr)
             sys.exit(1)
         videos = extract_playlist_videos(playlist_url, clean_titles=not args.keep_titles)
+        annotate_embed(videos)
         write_csv(args.save_csv, videos, args.course or "")
         return
 
@@ -309,6 +371,29 @@ def main():
         for c in res.get("data", []):
             print(f"  {c.get('slug') or '(slug yok)'}\t{c.get('title')}\t{len(c.get('course_lessons') or [])} ders")
         return
+
+    if args.check_course:
+        course = strapi.find_one("courses", "slug", args.check_course)
+        if not course:
+            print(f'HATA: "{args.check_course}" kursu bulunamadı.', file=sys.stderr)
+            sys.exit(1)
+        videos, page = [], 1
+        while True:
+            res = strapi.request(
+                f"course-lessons?filters[course][documentId][$eq]={course['documentId']}"
+                f"&populate[lesson][fields][0]=title&populate[lesson][fields][1]=videoURL"
+                f"&sort=order:asc&pagination[page]={page}&pagination[pageSize]=100"
+            )
+            for link in res.get("data", []):
+                les = link.get("lesson") or {}
+                if les.get("videoURL"):
+                    videos.append({"title": les.get("title", ""), "url": les["videoURL"]})
+            if page >= res.get("meta", {}).get("pagination", {}).get("pageCount", 1):
+                break
+            page += 1
+        print(f"📚 {course.get('title')}: videolu {len(videos)} ders")
+        bad = annotate_embed(videos)
+        sys.exit(1 if bad else 0)
 
     if not args.course:
         print("HATA: --course <slug> gerekir (kurs listesi için --list-courses).", file=sys.stderr)
@@ -358,11 +443,22 @@ def main():
     else:
         videos = read_csv_videos(args.csv)
 
-    # 4. İsteğe bağlı CSV kaydı
+    # 4. Gömülebilirlik: sitede oynatılamayacak videolar derse dönüştürülmez (aktarım anında yeniden
+    #    bakılır; kanal sahibi ayarı sonradan değiştirmiş olabilir)
+    bad = annotate_embed(videos)
+    if bad and not args.allow_unembeddable:
+        videos = [v for v in videos if v.get("embeddable") == EMBED_OK]
+        print(f"⏭  Gömülemeyen {len(bad)} video atlanıyor; {len(videos)} video aktarılacak. "
+              f"(Yine de eklemek için --allow-unembeddable)\n")
+        if not videos:
+            print("HATA: Aktarılacak oynatılabilir video kalmadı.", file=sys.stderr)
+            sys.exit(1)
+
+    # 5. İsteğe bağlı CSV kaydı
     if args.save_csv:
         write_csv(args.save_csv, videos, course_title)
 
-    # 5. Strapi'ye aktarım döngüsü
+    # 6. Strapi'ye aktarım döngüsü
     stats = {"created": 0, "reused": 0, "skipped": 0, "failed": 0}
 
     for idx, v in enumerate(videos, start=1):

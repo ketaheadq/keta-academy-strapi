@@ -36,7 +36,9 @@ Bütün Strapi işlemleri `scripts/import-playlist.py` üzerinden yapılır (Pyt
    ```
    py scripts/import-playlist.py --fetch-only --keep-titles --playlist "<URL>" --save-csv <çalışma>/ham.csv
    ```
-   Çalışma klasörü olarak repo dışında bir klasör kullan (ör. oturumun scratchpad'i). Gizli ya da silinmiş videolar `⏭ Kullanılamayan video atlandı` diye atlanır; kaç tane olduğunu kullanıcıya söyle. CSV sütunları şunlardır: `url, raw_title, title, slug, description, metaTitle, metaDescription, keywords`.
+   Çalışma klasörü olarak repo dışında bir klasör kullan (ör. oturumun scratchpad'i). Gizli ya da silinmiş videolar `⏭ Kullanılamayan video atlandı` diye atlanır; kaç tane olduğunu kullanıcıya söyle.
+
+   **Gömülebilirlik (her şeyden önce):** betik her videonun sitede oynatılıp oynatılamayacağını (YouTube gömme izni) kontrol eder ve CSV'ye `embeddable` sütununu yazar (`evet` / `hayır` / `kaldırılmış` / `bilinmiyor`). `⚠️ … sitede OYNATILAMAZ` uyarısı çıkarsa **devam etme**: kullanıcıya kaç videonun ve hangilerinin gömülemediğini söyle, bu videoları plandan çıkar ve onay iste. Videoların çoğu gömülemiyorsa (kanal gömmeyi kapatmış) listeyi hiç aktarmamayı öner. Aktarım sırasında betik gömülemeyen videoları zaten atlar; `--allow-unembeddable` yalnızca kullanıcı açıkça isterse kullanılır. Mevcut bir kursu denetlemek için: `py scripts/import-playlist.py --check-course <kurs-slug>`. CSV sütunları şunlardır: `url, raw_title, title, slug, description, metaTitle, metaDescription, keywords`.
 
 4. **Başlıkları ve alanları yaz.** `ham.csv`'yi okuyup aynı sütunlarla `dersler.csv` yaz. Satır sırası, kurstaki ders sırasıdır. Kurallar aşağıda ("Başlık kuralları" ve "Diğer alanlar").
 
