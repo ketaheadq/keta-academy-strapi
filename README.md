@@ -115,7 +115,7 @@ Existing content types are unchanged; the new types point to them (one-way relat
 
 ### Setup
 
-1. Copy the new variables from `.env.example` and fill them in (`OPENROUTER_API_KEY`, SMTP, WhatsApp number, `PUBLIC_SITE_URL`).
+1. Copy the new variables from `.env.example` and fill them in (`GEMINI_API_KEY`, SMTP, WhatsApp number, `PUBLIC_SITE_URL`).
 2. Rebuild: `docker compose up -d --build --force-recreate strapi`. Permissions are granted on start.
 3. Add topics (Konu), link lesson videos to them, then create exams.
 
@@ -131,7 +131,7 @@ Decisions the plan left open, taken as the simplest option:
 - **AI's part:** it returns JSON only (general assessment, per-topic comments, a tip per wrong/blank question, a one-week plan, closing). Numbers, answers, solutions and links are placed by the template, never by the AI; links in its text are stripped, and topics/questions it invents are dropped. JSON mode: `response_format: json_object`; the reply is still validated against the expected shape.
 - **No approval step:** the report opens right away with the AI comment. If the AI fails, it opens without the comment (scores, topics, question analysis and videos are still there); the teacher gets the error in the e-mail and the widget counts these, so a `Hoca notu` can be added.
 - **Answers in the PDF:** the PDF shows the question text, correct answer and solution of every wrong/blank question (full analysis). If a PDF is shared, those answers are visible.
-- **AI:** through [OpenRouter](https://openrouter.ai) with one key (`OPENROUTER_API_KEY`). Default model `deepseek/deepseek-v3.2` with reasoning off (a data-bound note needs no strong model); switch with `AI_MODEL` to any OpenRouter model id that supports JSON output (e.g. `google/gemini-2.5-flash`, `openai/gpt-4.1-mini`). Only exam data is sent (scores, topic rates, the text of wrong/blank questions with the answers); never name, phone or session id.
+- **AI:** straight to the [Gemini API](https://ai.google.dev) with one key (`GEMINI_API_KEY`, from Google AI Studio). Default model `gemini-3.8-flash` with thinking off (a data-bound note needs no strong model); switch with `GEMINI_MODEL` to any Gemini model id that supports JSON output (e.g. `gemini-3.1-pro-preview`; older ids such as `gemini-2.5-flash` are closed to new accounts). Only exam data is sent (scores, topic rates, the text of wrong/blank questions with the answers); never name, phone or session id.
 - **Video fallback:** a lesson matches a topic by title when it contains a 6-letter stem of a topic word of 4+ letters (e.g. "Denklem" → "denkle"). Max 2 videos per topic; only lessons that belong to a published course (the link opens the course page).
 - **Students' numbers:** a request with relation "Öğrenci" is set to `Uygun değil` with a system note (minors aren't called for sales); the report asks for a parent's number. No call consent → also `Uygun değil`.
 - **Thresholds:** "X öğrenci çözdü" from 50 results; rank among participants from 30 results.

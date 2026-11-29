@@ -1,12 +1,10 @@
-import { siteUrl } from "./config";
-
 /**
  * Report comment writers ("hocanın notu"). The AI returns JSON in a fixed shape; the PDF template
  * places it next to the data the system computed. Numbers, answers and links are never taken from
  * the AI: it only writes sentences.
  *
- * Goes through OpenRouter (one key, any model): OPENROUTER_API_KEY, model from AI_MODEL.
- * Default: DeepSeek V3.2 without reasoning — a data-bound comment needs no strong model.
+ * Goes straight to the Gemini API: GEMINI_API_KEY, model from GEMINI_MODEL.
+ * Default: Gemini 3.8 Flash with thinking off — a data-bound comment needs no strong model.
  *
  * Only exam data goes in. Name, phone number and session id are never sent.
  */
@@ -43,8 +41,8 @@ export type ReportComment = {
 
 export type CommentResult = { yorum: ReportComment; provider: string; model: string };
 
-const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const DEFAULT_MODEL = "deepseek/deepseek-v3.2";
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
+const DEFAULT_MODEL = "gemini-3.8-flash";
 
 const MAX_OUTPUT_TOKENS = 4000;
 const TIMEOUT_MS = 90_000;
@@ -129,38 +127,39 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
 	return JSON.parse(text);
 }
 
-/** OpenRouter chat completions in JSON mode; returns the model's raw text. */
-async function openRouterComment(model: string, input: CommentInput): Promise<string> {
-	const key = process.env.OPENROUTER_API_KEY;
-	if (!key) throw new Error("OPENROUTER_API_KEY tanımlı değil");
+/** Gemini generateContent in JSON mode; returns the model's raw text. */
+async function geminiComment(model: string, input: CommentInput): Promise<string> {
+	const key = process.env.GEMINI_API_KEY;
+	if (!key) throw new Error("GEMINI_API_KEY tanımlı değil");
 	const data = await postJson(
-		OPENROUTER_URL,
+		`${GEMINI_URL}/${encodeURIComponent(model)}:generateContent`,
+		{ "x-goog-api-key": key },
 		{
-			Authorization: `Bearer ${key}`,
-			// Optional app attribution on openrouter.ai
-			"HTTP-Referer": siteUrl(),
-			"X-Title": "KetaLearn",
-		},
-		{
-			model,
-			max_tokens: MAX_OUTPUT_TOKENS,
-			// No reasoning step for a data-bound comment: faster and fewer billed tokens.
-			reasoning: { enabled: false },
-			response_format: { type: "json_object" },
-			messages: [
-				{ role: "system", content: SYSTEM_PROMPT },
-				{ role: "user", content: buildUserMessage(input) },
-			],
+			systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+			contents: [{ role: "user", parts: [{ text: buildUserMessage(input) }] }],
+			generationConfig: {
+				maxOutputTokens: MAX_OUTPUT_TOKENS,
+				responseMimeType: "application/json",
+				// Flash models can skip the thinking step: faster and fewer billed tokens for a
+				// data-bound comment. Pro models can't turn it off, so leave them their default.
+				...(/flash/i.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+			},
 		},
 	);
 	if (data.error)
-		throw new Error(`OpenRouter hatası: ${data.error.message ?? JSON.stringify(data.error)}`);
-	const choice = data.choices?.[0];
-	if (!choice) throw new Error("OpenRouter yanıt vermedi");
-	if (choice.finish_reason && choice.finish_reason !== "stop") {
-		throw new Error(`Yanıt tamamlanmadı (${choice.finish_reason})`);
+		throw new Error(`Gemini hatası: ${data.error.message ?? JSON.stringify(data.error)}`);
+	const candidate = data.candidates?.[0];
+	if (!candidate) {
+		throw new Error(
+			`Gemini yanıt vermedi (${data.promptFeedback?.blockReason ?? "neden belirtilmedi"})`,
+		);
 	}
-	return choice.message?.content ?? "";
+	if (candidate.finishReason && candidate.finishReason !== "STOP") {
+		throw new Error(`Gemini yanıtı tamamlanmadı (${candidate.finishReason})`);
+	}
+	return (candidate.content?.parts ?? [])
+		.map((part: { text?: string; thought?: boolean }) => (part.thought ? "" : (part.text ?? "")))
+		.join("");
 }
 
 const URL_PATTERN = /(https?:\/\/|www\.)\S+/gi;
@@ -219,7 +218,7 @@ export function parseComment(raw: string, input: CommentInput): ReportComment {
 }
 
 export async function writeComment(input: CommentInput): Promise<CommentResult> {
-	const model = (process.env.AI_MODEL || "").trim() || DEFAULT_MODEL;
-	const raw = await openRouterComment(model, input);
-	return { yorum: parseComment(raw, input), provider: "openrouter", model };
+	const model = (process.env.GEMINI_MODEL || "").trim() || DEFAULT_MODEL;
+	const raw = await geminiComment(model, input);
+	return { yorum: parseComment(raw, input), provider: "gemini", model };
 }
