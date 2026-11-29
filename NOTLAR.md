@@ -2,7 +2,7 @@
 
 ## Yapılacaklar listesi
 
-*Güncelleme: 29 Kasım 2026.*
+_Güncelleme: 29 Kasım 2026._
 
 1. **Gelişim grafiği:** öğrencinin denemelerini zaman içinde gösteren grafik. Ayrıntılar aşağıda.
 2. **Reklam:** siteyi duyurmak için reklam (Instagram, Google). Reklam içeriği ekipten gelecek.
@@ -25,7 +25,8 @@
 ## Ayrıntılar
 
 ### Gelişim grafiği
-*Karar: 29 Kasım 2026. Şimdi değil, sıradaki iş.*
+
+_Karar: 29 Kasım 2026. Şimdi değil, sıradaki iş._
 
 Öğrencinin denemelerini zaman içinde yan yana gösteren grafik. Tek rapor bir fotoğraf; birkaç deneme yan yana bir hikâye anlatır.
 
