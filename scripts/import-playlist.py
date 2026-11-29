@@ -87,7 +87,7 @@ def slugify(text: str) -> str:
     return text.strip("-")
 
 
-def truncate(text: str, max_len: number = 155) -> str:
+def truncate(text: str, max_len: int = 155) -> str:
     """Metni kelime sınırından keser."""
     clean = re.sub(r"\s+", " ", text).strip()
     if len(clean) <= max_len:
@@ -105,6 +105,10 @@ def clean_youtube_title(title: str) -> str:
     Örnek: '1) 8.Sınıf - Matematik - Çarpan Kavramı - Yavuz KABUL - 2026' -> 'Çarpan Kavramı'
     """
     t = title.strip()
+    # 0. Kanal etiketleri: '📌 9.SINIF KİMYA ...' gibi işaretten sonrası, '+ PDF', emoji ve semboller
+    t = re.split(r"\s*[📌📍🔴🔥⭐✅📕📗📘📙]", t, maxsplit=1)[0]
+    t = re.sub(r"\s*\+\s*PDF\b", "", t, flags=re.IGNORECASE)
+    t = "".join(c for c in t if unicodedata.category(c)[0] != "S" or c in "+%=<>")
     # 1. Sıra numarası: '1) ', '12) ', '#1 ', '1. ' (8. Sınıf hariç)
     t = re.sub(r"^\s*(?:\d+[\)]|\d+\.(?!\s*sınıf)|\#\d+)\s*", "", t, flags=re.IGNORECASE)
     # 2. Sınıf ve ders ön eki: '8.Sınıf - Matematik -', '8. Sınıf -'
@@ -179,7 +183,13 @@ def extract_playlist_videos(playlist_url: str, clean_titles: bool = True) -> Lis
         info = ydl.extract_info(playlist_url, download=False)
         entries = info.get("entries", [])
         for entry in entries:
-            raw_title = entry.get("title") or ""
+            if not entry:
+                continue
+            raw_title = (entry.get("title") or "").strip()
+            # Gizli/silinmiş videolar: başlıksız ya da '[Private video]' gibi yer tutucular
+            if not raw_title or re.fullmatch(r"\[(?:private|deleted|gizli|silinmiş)[^\]]*\]", raw_title, re.IGNORECASE):
+                print(f"⏭  Kullanılamayan video atlandı: {entry.get('id') or entry.get('url') or '?'}")
+                continue
             video_url = entry.get("url") or ""
             if not video_url.startswith("http"):
                 video_id = entry.get("id") or video_url
@@ -209,8 +219,9 @@ def read_csv_videos(csv_path: str) -> List[Dict[str, str]]:
             if not url or not title:
                 continue
             videos.append({
-                "raw_title": title,
+                "raw_title": row.get("raw_title") or title,
                 "title": title,
+                "slug": (row.get("slug") or "").strip(),
                 "url": url,
                 "description": row.get("description") or row.get("aciklama") or "",
                 "metaTitle": row.get("metaTitle") or "",
@@ -218,6 +229,35 @@ def read_csv_videos(csv_path: str) -> List[Dict[str, str]]:
                 "keywords": row.get("keywords") or ""
             })
     return videos
+
+
+def write_csv(path: str, videos: List[Dict[str, str]], course_title: str) -> None:
+    """Videoları düzenlenebilir CSV olarak yazar (raw_title yalnızca bilgi içindir)."""
+    csv_path = Path(path)
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["url", "raw_title", "title", "slug", "description", "metaTitle", "metaDescription", "keywords"])
+        for v in videos:
+            seo = build_seo(
+                v["title"],
+                course_title or SITE_NAME,
+                description=v.get("description", ""),
+                meta_title=v.get("metaTitle", ""),
+                meta_desc=v.get("metaDescription", ""),
+                keywords=v.get("keywords", ""),
+            ) if course_title else {"metaTitle": v.get("metaTitle", ""), "metaDescription": v.get("metaDescription", ""), "keywords": v.get("keywords", "")}
+            writer.writerow([
+                v["url"],
+                v.get("raw_title", v["title"]),
+                v["title"],
+                v.get("slug", ""),
+                v.get("description", ""),
+                seo["metaTitle"],
+                seo["metaDescription"],
+                seo["keywords"],
+            ])
+    print(f"💾 CSV dosyası kaydedildi: {path} ({len(videos)} video)\n")
 
 
 # ─── Ana Yürütme Fonksiyonu ──────────────────────────────────────────────────
@@ -229,12 +269,15 @@ def main():
         description="YouTube çalma listesini doğrudan Strapi kursuna ders olarak yükler."
     )
     parser.add_argument("playlist_pos", nargs="?", default=None, help="YouTube çalma listesi URL'si (isteğe bağlı konumsal)")
-    parser.add_argument("--course", required=True, help="Derslerin ekleneceği kursun slug'ı (örn: 8-sinif-matematik)")
+    parser.add_argument("--course", help="Derslerin ekleneceği kursun slug'ı (örn: 8-sinif-matematik)")
     parser.add_argument("--playlist", help="YouTube çalma listesi URL'si")
     parser.add_argument("--csv", help="Alternatif olarak mevcut bir CSV dosyasından yükleme")
     parser.add_argument("--save-csv", help="Üretilen verileri CSV olarak diske kaydetme yolu")
+    parser.add_argument("--fetch-only", action="store_true", default=False, help="Yalnızca çalma listesini okuyup --save-csv dosyasına yazar; Strapi'ye bağlanmaz")
+    parser.add_argument("--list-courses", action="store_true", default=False, help="Strapi'deki kursları (slug, başlık, ders sayısı) listeler ve çıkar")
     parser.add_argument("--draft", action="store_true", default=False, help="Dersleri taslak (draft) olarak oluşturur")
     parser.add_argument("--dry-run", action="store_true", default=False, help="Strapi'ye yazmadan ne yapılacağını listeler")
+    parser.add_argument("--yes", action="store_true", default=False, help="localhost dışındaki bir Strapi'ye yazmayı onaylar")
     parser.add_argument("--keep-titles", action="store_true", default=False, help="YouTube başlıklarını temizlemeden orijinal tutar")
     parser.add_argument("--strapi-url", default=os.environ.get("STRAPI_URL"), help="Strapi adresi (varsayılan: STRAPI_URL env)")
     parser.add_argument("--strapi-token", default=os.environ.get("STRAPI_TOKEN"), help="Strapi API Token (varsayılan: STRAPI_TOKEN env)")
@@ -242,20 +285,45 @@ def main():
     args = parser.parse_args()
 
     playlist_url = args.playlist or args.playlist_pos
-    if not playlist_url and not args.csv:
-        print("HATA: Çalma listesi URL'si veya --csv <dosya> belirtilmelidir.", file=sys.stderr)
-        sys.exit(1)
+
+    # Yalnızca okuma: Strapi gerekmez
+    if args.fetch_only:
+        if not playlist_url or not args.save_csv:
+            print("HATA: --fetch-only için çalma listesi URL'si ve --save-csv <dosya> gerekir.", file=sys.stderr)
+            sys.exit(1)
+        videos = extract_playlist_videos(playlist_url, clean_titles=not args.keep_titles)
+        write_csv(args.save_csv, videos, args.course or "")
+        return
 
     if not args.strapi_url or not args.strapi_token:
         print("HATA: STRAPI_URL ve STRAPI_TOKEN tanımlanmalıdır (terminal ortamında, .env dosyasında veya parametre olarak).", file=sys.stderr)
         sys.exit(1)
 
     strapi = StrapiClient(args.strapi_url, args.strapi_token)
+    host = urllib.parse.urlparse(args.strapi_url).hostname or ""
+    is_local = host in ("localhost", "127.0.0.1", "::1") or host.endswith(".localhost")
+    print(f"🌐 Strapi: {args.strapi_url}{'' if is_local else '  (UZAK SUNUCU)'}")
+
+    if args.list_courses:
+        res = strapi.request("courses?status=draft&fields[0]=slug&fields[1]=title&populate[course_lessons][fields][0]=order&pagination[pageSize]=100&sort=title")
+        for c in res.get("data", []):
+            print(f"  {c.get('slug') or '(slug yok)'}\t{c.get('title')}\t{len(c.get('course_lessons') or [])} ders")
+        return
+
+    if not args.course:
+        print("HATA: --course <slug> gerekir (kurs listesi için --list-courses).", file=sys.stderr)
+        sys.exit(1)
+    if not playlist_url and not args.csv:
+        print("HATA: Çalma listesi URL'si veya --csv <dosya> belirtilmelidir.", file=sys.stderr)
+        sys.exit(1)
+    if not is_local and not args.dry_run and not args.yes:
+        print(f"HATA: {args.strapi_url} yerel değil. Önce --dry-run ile bakın; yazmak için --yes ekleyin.", file=sys.stderr)
+        sys.exit(1)
 
     # 1. Kursu bul
     course = strapi.find_one("courses", "slug", args.course)
     if not course:
-        print(f'HATA: "{args.course}" slug\'ına sahip kurs Strapi\'de bulunamadı!', file=sys.stderr)
+        print(f'HATA: "{args.course}" slug\'ına sahip kurs Strapi\'de bulunamadı! (--list-courses ile bakın)', file=sys.stderr)
         sys.exit(1)
 
     course_title = course.get("title", args.course)
@@ -292,29 +360,7 @@ def main():
 
     # 4. İsteğe bağlı CSV kaydı
     if args.save_csv:
-        csv_path = Path(args.save_csv)
-        csv_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(csv_path, "w", encoding="utf-8", newline="") as f:
-            writer = csv.writer(f, lineterminator="\n")
-            writer.writerow(["url", "title", "description", "metaTitle", "metaDescription", "keywords"])
-            for v in videos:
-                seo = build_seo(
-                    v["title"],
-                    course_title,
-                    description=v.get("description", ""),
-                    meta_title=v.get("metaTitle", ""),
-                    meta_desc=v.get("metaDescription", ""),
-                    keywords=v.get("keywords", "")
-                )
-                writer.writerow([
-                    v["url"],
-                    v["title"],
-                    v.get("description") or f'{course_title} ders anlatımı.',
-                    seo["metaTitle"],
-                    seo["metaDescription"],
-                    seo["keywords"]
-                ])
-        print(f"💾 CSV dosyası kaydedildi: {args.save_csv}\n")
+        write_csv(args.save_csv, videos, course_title)
 
     # 5. Strapi'ye aktarım döngüsü
     stats = {"created": 0, "reused": 0, "skipped": 0, "failed": 0}
@@ -328,7 +374,7 @@ def main():
             if not url or not title:
                 raise ValueError("url ve title zorunlu")
 
-            lesson_slug = f"{slugify(args.course)}-{slugify(title)}"
+            lesson_slug = slugify(v.get("slug") or "") or f"{slugify(args.course)}-{slugify(title)}"
 
             # Zaten bu kursa bağlı mı?
             if lesson_slug in linked_slugs:
