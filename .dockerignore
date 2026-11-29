@@ -20,6 +20,8 @@ dist
 .tmp
 database
 public/uploads
+# Database dumps written by the deploy on the server
+backups
 coverage
 .nyc_output
 *.tsbuildinfo

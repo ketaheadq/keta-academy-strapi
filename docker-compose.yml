@@ -1,5 +1,8 @@
 services:
   strapi:
+    # Deploys pull this image from GHCR (built by .github/workflows/deploy.yml) and run
+    # `docker compose up -d --no-build`. `docker compose up --build` still builds locally.
+    image: ${STRAPI_IMAGE:-ghcr.io/ketaheadq/keta-academy-strapi:main}
     build: .
     container_name: strapi
     restart: unless-stopped
