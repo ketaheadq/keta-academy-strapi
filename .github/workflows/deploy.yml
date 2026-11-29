@@ -110,10 +110,22 @@ jobs:
             cd "${DEPLOY_DIR/#\~/$HOME}"
 
             echo "== Pull image $STRAPI_IMAGE"
-            # The running site is untouched until the swap below.
-            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null
-            docker pull "$STRAPI_IMAGE"
-            docker logout ghcr.io >/dev/null
+            # The running site is untouched until the swap below. Short timeouts: a VPS that
+            # can't reach GHCR used to hang here for 20+ minutes.
+            pulled=false
+            if echo "$GHCR_TOKEN" | timeout 60 docker login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null && timeout 300 docker pull "$STRAPI_IMAGE"; then
+              pulled=true
+            fi
+            timeout 30 docker logout ghcr.io >/dev/null 2>&1 || true
+            if [ "$pulled" != true ]; then
+              echo "GHCR could not be reached from the VPS. Network check:"
+              for ip in 4 6; do
+                echo "  IPv$ip: $(curl -"$ip" -sS -o /dev/null -w '%{http_code} in %{time_total}s' --max-time 10 https://ghcr.io/v2/ 2>&1 || true)"
+              done
+              echo "  DNS: $(getent hosts ghcr.io | tr -s '[:space:]' ' ')"
+              echo "::warning::Could not pull the image from GHCR; building it on the VPS instead (slow, loads the server)"
+              echo "== Fallback: build the image on the VPS"
+            fi
 
             echo "== Database backup"
             # Uses the same DATABASE_* settings as Strapi (.env), so it works both for the
@@ -142,6 +154,10 @@ jobs:
 
             echo "== Restart with the new image"
             export STRAPI_IMAGE
+            if [ "$pulled" != true ]; then
+              # Fallback: build after the git pull so the image matches the checked-out code.
+              docker compose build strapi
+            fi
             docker compose up -d --no-build
 
             echo "== Health check"
