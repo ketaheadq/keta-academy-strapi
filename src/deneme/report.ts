@@ -187,13 +187,14 @@ async function videosForTopics(strapi: Core.Strapi, topics: TopicStat[]) {
 
 /** "Katılımcıların %X'inden daha iyi": share of results for the same exam with a lower net. */
 async function rank(strapi: Core.Strapi, denemeDocumentId: string, net: number) {
-	const results = await strapi.db.query(UIDS.sonuc).findMany({
-		where: { deneme: { documentId: denemeDocumentId } },
-		select: ["net"],
-	});
-	if (results.length < RANK_THRESHOLD) return null;
-	const below = results.filter((r) => Number(r.net) < net).length;
-	return { yuzde: Math.round((below / results.length) * 100), katilimci: results.length };
+	// Counted in the database: loading every result of a popular exam gets slow as results grow.
+	const sameExam = { deneme: { documentId: denemeDocumentId } };
+	const total = await strapi.db.query(UIDS.sonuc).count({ where: sameExam });
+	if (total < RANK_THRESHOLD) return null;
+	const below = await strapi.db
+		.query(UIDS.sonuc)
+		.count({ where: { ...sameExam, net: { $lt: net } } });
+	return { yuzde: Math.round((below / total) * 100), katilimci: total };
 }
 
 /** Builds the report data, writes the AI comment and decides whether it can be sent right away. */

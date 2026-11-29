@@ -36,7 +36,27 @@ type Media =
 const media = (m: Media) =>
 	m?.url ? { url: m.url, alt: m.alternativeText ?? "", width: m.width, height: m.height } : null;
 
-async function solvedCounts() {
+/**
+ * The exam list shows how many results each exam has. Counting means reading every result row,
+ * so the counts are kept for a minute: the frontend caches the list that long anyway.
+ */
+const SOLVED_COUNTS_TTL_MS = 60_000;
+let solvedCountsCache: { at: number; counts: Promise<Map<string, number>> } | null = null;
+
+function solvedCounts() {
+	if (solvedCountsCache && Date.now() - solvedCountsCache.at < SOLVED_COUNTS_TTL_MS) {
+		return solvedCountsCache.counts;
+	}
+	const counts = loadSolvedCounts();
+	solvedCountsCache = { at: Date.now(), counts };
+	// A failed load must not stay cached.
+	counts.catch(() => {
+		if (solvedCountsCache?.counts === counts) solvedCountsCache = null;
+	});
+	return counts;
+}
+
+async function loadSolvedCounts() {
 	const rows = await strapi.db
 		.query(UIDS.sonuc)
 		.findMany({ populate: { deneme: { select: ["documentId"] } }, select: ["id"] });
@@ -116,9 +136,13 @@ export default {
 			populate: { ...LIST_POPULATE, ...QUESTION_POPULATE },
 		});
 		if (!deneme) return ctx.notFound();
+		// One exam's count only: no need to read the results of every exam.
+		const solved = await strapi.db
+			.query(UIDS.sonuc)
+			.count({ where: { deneme: { documentId: deneme.documentId } } });
 		ctx.body = {
 			data: {
-				...summary(deneme, await solvedCounts()),
+				...summary(deneme, new Map([[deneme.documentId, solved]])),
 				// biome-ignore lint/suspicious/noExplicitAny: component shape
 				sorular: ((deneme as any).sorular ?? []).map((soru: any, index: number) => ({
 					no: index + 1,
