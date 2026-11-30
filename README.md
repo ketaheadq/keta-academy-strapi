@@ -109,7 +109,7 @@ Existing content types are unchanged; the new types point to them (one-way relat
 
 ### Teacher's panel
 
-- **Admin home → "Deneme raporları ve arama listesi"** widget: counts, latest requests with "Raporu aç" / "Kaydı aç", and lessons that have no topic yet.
+- **Admin home → "Arama listesi: ön kayıtlar ve deneme raporları"** widget: program pre-registrations first (see "Programlar ve ön kayıt" below), then counts, latest report requests with "Raporu aç" / "Kaydı aç", and lessons that have no topic yet.
 - **Rapor Talebi** entries: set `Durum`, add `Arama notları` (date + note), edit `Yapay zeka yorumu` (JSON) or add a `Hoca notu` (shown as a separate box in the PDF). "Raporu aç" in the widget opens the PDF preview.
 - Edits to `Yapay zeka yorumu` or `Hoca notu` show up the next time the PDF is opened (it is built on each open).
 
@@ -138,6 +138,45 @@ Decisions the plan left open, taken as the simplest option:
 - **Abuse limit:** max 3 report requests per phone number in 24 hours.
 - **Retention:** a nightly job (03:30 Istanbul) deletes report requests and results older than `DENEME_RETENTION_DAYS` (default 365, minimum 90 so report links stay open at least 90 days). Have a lawyer confirm the period and the KVKK texts before launch.
 - **Topics in the panel:** topics are linked to lessons from the Konu side (lessons themselves are unchanged), so "videos without a topic" are listed in the admin widget.
+
+## 📚 Programlar ve ön kayıt
+
+Paid small-group programs (4–6 students) shown on the site's `/programlar` pages. A parent fills in a short pre-registration form on a program's page; nothing is paid on the site. The record lands in the teacher's call list, the teacher phones the parent, agrees the details and takes the payment. Terms are in the frontend repo's `GLOSSARY.md` (Program, Kamp, Grup, Ön kayıt, Kesin kayıt).
+
+### Content types (admin panel)
+
+| Type                   | What it holds                                                                                                                                                                                                                                                                    |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Program**            | One tek ders, paket or kamp: name, slug, level (`kademe`), exam (`sinav`), type (`tur`), grades it is open to (`minSinif`–`maxSinif`), weekly lessons, price, old price, group size, features (one per line), label, order, active. Public (`GET /api/programlar`).              |
+| ↳ camp fields          | `sureHafta` (length; also makes the price one-off instead of monthly), `baslangicTarihi`, `sonKayitTarihi`. A camp without dates shows "tarih yakında" and stays open.                                                                                                           |
+| **Programlar Sayfası** | Texts of the `/programlar` page: headings, deneme box, private-lesson box, WhatsApp number, FAQ. Empty fields fall back to the site's default text.                                                                                                                              |
+| **Ön Kayıt**           | The call list: student name and grade, parent name and phone, note, status, call notes, program (plus its name and price at the time), consents and the version of the consent text, the student's exam result if one was found (title, net, report link), source, e-mail error. |
+
+**Ön Kayıt** is private: no REST read access (it is in `PRIVATE_CONTENT_TYPES`); it is written only through the endpoint below and read only in the admin panel.
+
+### Flow
+
+1. `GET /api/programlar?filters[aktif][$eq]=true&populate[dersler]=true` and `GET /api/programlar-sayfasi?populate[sss]=true` — the site's program list, program pages and page texts (ordinary public content).
+2. `POST /api/programlar/:slug/on-kayit` — the pre-registration form. Plain JSON body: `ogrenciAdSoyad`, `sinif`, `veliAdSoyad`, `telefon` (the parent's mobile), optional `mesaj`, `kvkkOnayi` (must be `true`: the notice was read; the call needs no consent box), `onaySurumu`, optional `raporAnahtari` (a report key saved on the device), optional `kaynak`. No sign-up needed; with a member's JWT the record is linked to the account. Returns `{ data: { telefon: "0555 *** ** 67", denemeEklendi } }`.
+3. Checks: the program exists and is active (404 otherwise); a camp past its `sonKayitTarihi` (Istanbul date) is closed; both names are 3–100 characters with a surname; the phone is a Turkish mobile; the grade is inside the program's range (empty `minSinif`/`maxSinif` fall back to 5–8 for ortaokul and 9–12 for lise); the note is at most 500 characters. Errors are `400` (or `429` for the limit) with a Turkish `error.message` the site shows as is.
+4. The student's level: a member's latest exam result, otherwise the result behind `raporAnahtari`, is attached with its title, net and report link, so the teacher sees it before calling.
+5. In the background: an e-mail to the teacher (same SMTP settings and `NOTIFY_EMAIL` as the report requests). A failure is stored in `Bildirim hatası`.
+
+### Teacher's panel
+
+- **Admin home → "Arama listesi: ön kayıtlar ve deneme raporları"** widget: how many pre-registrations wait for a call and the latest ten (parent, phone, program and price, student and grade, exam net, note), each with "Kaydı aç" and, when there is one, "Raporu aç".
+- **Ön Kayıt** entries: set `Durum` (`Aranacak` → `Arandı` / `Ulaşılamadı` → `Kesinleşti` / `Vazgeçti`) and add `Arama notları` (date + note). Set `Kesinleşti` once the payment is taken and the student is placed in a group.
+- **Program** entries: change prices, lessons, grades and camp dates here; `Aktif` off hides a program from the site and closes its form.
+
+### Alınan kararlar
+
+- **Default programs:** when the Program list is empty, the ten agreed programs are written once on start (`src/program/defaults.ts`); after that the panel is the only source of prices. Deleting every program brings the defaults back on the next start, so switch `Aktif` off instead of deleting them all.
+- **Grades:** a program is open to a range of grades (`minSinif`–`maxSinif`), not to a list; every program so far covers consecutive grades. A range typed the wrong way round still works.
+- **Same form twice:** the same phone, program and student name (case and spaces ignored) updates the existing record instead of creating a second one. `Kesinleşti` records are left alone. One the teacher already worked on goes back to `Aranacak` with a system note and a new e-mail; one still waiting only gets the new details (no extra note or e-mail, so repeated submits can't flood the inbox).
+- **Abuse limit:** max 3 new pre-registrations per phone number in 24 hours, plus a hidden honeypot field (`website`): a bot that fills it gets the usual answer and nothing is stored. No captcha.
+- **Consents:** both boxes are required (privacy notice, and being phoned about this pre-registration). The call is the service the parent asked for; promotional calls or messages still need İYS consent. `onaySurumu` records which consent text was shown. Have a lawyer confirm the texts before launch.
+- **No payment, no seats:** the site takes no payment and counts no seats. A camp closes by date, other programs by switching `Aktif` off.
+- **Retention:** the nightly job also deletes pre-registrations older than `DENEME_RETENTION_DAYS`, except `Kesinleşti` ones (the record of who is enrolled).
 
 ## 🤖 Soru yazarı API'si (deneme-yazari skill)
 

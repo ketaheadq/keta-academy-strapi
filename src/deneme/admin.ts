@@ -1,7 +1,11 @@
 import type { Core } from "@strapi/strapi";
+import { PROGRAM_UIDS } from "../program/config";
 import { UIDS } from "./config";
 
-/** Data for the admin home widget: latest requests (call list) and lessons without a topic. */
+/**
+ * Data for the admin home widget: the call list (latest program pre-registrations and report
+ * requests) and lessons without a topic.
+ */
 export function registerPanelRoute(strapi: Core.Strapi) {
 	strapi.server.routes({
 		type: "admin",
@@ -37,6 +41,29 @@ export function registerPanelRoute(strapi: Core.Strapi) {
 						where: { yapayZekaHatasi: { $notNull: true }, hocaNotu: { $null: true } },
 					});
 
+					const onKayitlar = await strapi.db.query(PROGRAM_UIDS.onKayit).findMany({
+						orderBy: { createdAt: "desc" },
+						limit: 10,
+						select: [
+							"documentId",
+							"ogrenciAdSoyad",
+							"sinif",
+							"veliAdSoyad",
+							"veliTelefonu",
+							"durum",
+							"programAdi",
+							"fiyat",
+							"mesaj",
+							"denemeBaslik",
+							"net",
+							"raporLinki",
+							"createdAt",
+						],
+					});
+					const onKayitAranacak = await strapi.db
+						.query(PROGRAM_UIDS.onKayit)
+						.count({ where: { durum: "Aranacak" } });
+
 					const tagged = await strapi.db.query(UIDS.konu).findMany({
 						populate: { dersVideolari: { select: ["documentId"] } },
 					});
@@ -55,6 +82,8 @@ export function registerPanelRoute(strapi: Core.Strapi) {
 
 					ctx.body = {
 						data: {
+							onKayitlar,
+							onKayitAranacak,
 							talepler,
 							aranacak,
 							yorumsuz,

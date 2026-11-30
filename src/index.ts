@@ -2,6 +2,7 @@ import type { Core } from "@strapi/strapi";
 import { registerPanelRoute } from "./deneme/admin";
 import { seedDefaultTerms } from "./legal/terms";
 import { migrateQuizProgress } from "./migrate-quiz-progress";
+import { seedDefaultPrograms } from "./program/defaults";
 import { seedBulk } from "./seed-bulk";
 import { seedDevelopment } from "./seed-development";
 
@@ -81,6 +82,9 @@ const PRIVATE_CONTENT_TYPES = new Set([
 	"api::sinav-sonucu.sinav-sonucu",
 	"api::rapor-talebi.rapor-talebi",
 	"api::konu.konu",
+	// Pre-registrations hold parents' phone numbers: written through the custom on-kayit route,
+	// read only in the admin panel.
+	"api::on-kayit.on-kayit",
 ]);
 
 /**
@@ -192,6 +196,12 @@ async function bootstrapPermissions(strapi: Core.Strapi) {
 	// Members only: their own exam results (scoped to ctx.state.user in the handler).
 	await grantPermission(strapi, "api::deneme.deneme.mine", authenticated.id);
 
+	// ─── Programs: the pre-registration form is sent without sign-up ───────────
+	// Programs themselves are ordinary public content (find + findOne, granted above).
+	const onKayitAction = "api::on-kayit.on-kayit.submit";
+	await grantPermission(strapi, onKayitAction, publicRole.id);
+	await grantPermission(strapi, onKayitAction, authenticated.id);
+
 	strapi.log.info("✅ Permission bootstrap complete");
 }
 
@@ -283,12 +293,19 @@ export default {
 			strapi.log.error(`Could not write the default terms of service: ${(error as Error).message}`);
 		}
 
-		// ── 5. Optional: seed demo data ────────────────────────────────────────
+		// ── 6. Default programs (only while the Program list is empty) ─────────
+		try {
+			await seedDefaultPrograms(strapi);
+		} catch (error) {
+			strapi.log.error(`Could not write the default programs: ${(error as Error).message}`);
+		}
+
+		// ── 7. Optional: seed demo data ────────────────────────────────────────
 		if (process.env.KETA_SEED_DEMO === "true") {
 			await seedDevelopment(strapi);
 		}
 
-		// ── 6. Optional: bulk dummy catalog ────────────────────────────────────
+		// ── 8. Optional: bulk dummy catalog ────────────────────────────────────
 		// KETA_SEED_BULK is the number of generated courses; lessons, quizzes,
 		// blogs, videos, admission scores and tutors scale with it.
 		const bulkCourses = Number.parseInt(process.env.KETA_SEED_BULK ?? "0", 10);
