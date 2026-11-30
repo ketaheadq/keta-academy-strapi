@@ -1,6 +1,6 @@
 ---
 name: playlist-aktar
-description: KetaLearn'e YouTube çalma listesi aktarır. Use when asked to import, add or upload a YouTube playlist or videos as lessons into a KetaLearn course ("playlist aktar", "çalma listesini kursa ekle", "videoları ders olarak yükle", "import playlist"). Reads the playlist with scripts/import-playlist.py, rewrites each raw YouTube title into a clean lesson title, slug, description and SEO fields, shows the plan for approval, dry-runs, then creates the lessons and links them to the course in Strapi.
+description: KetaLearn'e YouTube çalma listesi aktarır. Use when asked to import, add or upload a YouTube playlist or videos as lessons into a KetaLearn course ("playlist aktar", "çalma listesini kursa ekle", "videoları ders olarak yükle", "import playlist"), or to add missing topics (konu) to lessons already imported ("derslere konu ekle", "konusuz dersler"). Reads the playlist with scripts/import-playlist.py, rewrites each raw YouTube title into a clean lesson title, slug, description, SEO fields and MEB topic (konu), shows the plan for approval, dry-runs, then creates the lessons, links them to the course and to their topics (selecting an existing topic or creating it) in Strapi.
 ---
 
 # KetaLearn çalma listesi aktarıcı
@@ -12,6 +12,8 @@ Atom Modelleri ve Atomun Yapısı + PDF 📌 9.SINIF KİMYA YENİ MÜFREDAT 2025
 ```
 
 Sitede bu ders `Atom Modelleri ve Atomun Yapısı` olarak görünmelidir. Betiğin kendi temizleyicisi yalnızca kaba bir ilk geçiştir. Son başlıkları sen yazarsın ve kullanıcıya onaylatırsın.
+
+Her ders bir de **konuya** (Strapi'de `Konu`: MEB programındaki konu adı) bağlanır. Konu, sitede aramanın, soru yazarının ve deneme raporlarının dersleri bulduğu yerdir. Konuyu da sen yazarsın (`konu` sütunu); betik o adla bir konu **varsa onu seçer, yoksa oluşturur** ve dersi ona bağlar.
 
 Bütün Strapi işlemleri `scripts/import-playlist.py` üzerinden yapılır (Python 3.10+ ve `pip install yt-dlp`). Windows'ta `py`, diğer sistemlerde `python3` kullan. Türkçe çıktı için `PYTHONIOENCODING=utf-8` ver.
 
@@ -38,7 +40,7 @@ Bütün Strapi işlemleri `scripts/import-playlist.py` üzerinden yapılır (Pyt
    ```
    py scripts/import-playlist.py --fetch-only --keep-titles --playlist "<URL>" --save-csv <çalışma>/ham.csv
    ```
-   Çalışma klasörü olarak repo dışında bir klasör kullan (ör. oturumun scratchpad'i). CSV sütunları şunlardır: `url, raw_title, title, slug, description, metaTitle, metaDescription, keywords, embeddable`.
+   Çalışma klasörü olarak repo dışında bir klasör kullan (ör. oturumun scratchpad'i). CSV sütunları şunlardır: `url, raw_title, title, slug, description, metaTitle, metaDescription, keywords, embeddable, konu`.
 
    **Liste kuralı, her şeyden önce: listenin tamamı temiz değilse aktarma.** Betik her videonun sitede oynatılıp oynatılamayacağını (YouTube gömme izni) kontrol eder ve sonucu `embeddable` sütununa yazar (`evet` / `hayır` / `kaldırılmış` / `bilinmiyor`). Listede gizli ya da silinmiş video varsa onu da sayar.
    - **Tek bir video bile** sitede oynamıyorsa ya da gizli/silinmişse betik `⛔ BU LİSTE AKTARILAMAZ` der ve 2 koduyla çıkar. O zaman **dur.** Kullanıcıya kaç videonun, hangi sebeple sorunlu olduğunu söyle ve listenin reddedildiğini bildir. Videoları tek tek ayıklayıp kalanını aktarmayı **önerme**: yarım bir seri kursta delik bırakır. Aynı konular için bütün videoları oynayan başka bir liste bulmayı öner.
@@ -47,9 +49,11 @@ Bütün Strapi işlemleri `scripts/import-playlist.py` üzerinden yapılır (Pyt
 
    Mevcut bir kursun videolarını denetlemek için: `py scripts/import-playlist.py --check-course <kurs-slug>`.
 
-4. **Başlıkları ve alanları yaz.** `ham.csv`'yi okuyup aynı sütunlarla `dersler.csv` yaz. Satır sırası, kurstaki ders sırasıdır. Kurallar aşağıda ("Başlık kuralları" ve "Diğer alanlar").
+4. **Başlıkları, alanları ve konuları yaz.** `ham.csv`'yi okuyup aynı sütunlarla `dersler.csv` yaz. Satır sırası, kurstaki ders sırasıdır. Kurallar aşağıda ("Başlık kuralları", "Konu kuralları" ve "Diğer alanlar"). Konuları yazmadan önce mevcut konulara bak: `py scripts/import-playlist.py --konular` her konuyu dersi, sınıfları ve ders sayısıyla listeler. Aynı konu için **mevcut adı aynen kullan**, yeni bir yazım uydurma.
 
-5. **Planı onaylat.** Kullanıcıya bir tablo göster: sıra, YouTube başlığı (kısaltılmış), yeni başlık ve slug. Ayrıca şunları ayrı ayrı listele:
+5. **Planı onaylat.** Kullanıcıya bir tablo göster: sıra, YouTube başlığı (kısaltılmış), yeni başlık, slug ve konu. Ayrıca şunları ayrı ayrı listele:
+   - oluşturulacak **yeni konular** (Strapi'de henüz olmayanlar),
+   - konusuz bırakılan dersler (yazılıya hazırlık, karma genel tekrar vb.),
    - ders olmayıp çıkarmayı önerdiğin videolar (tanıtım, kanal duyurusu vb.),
    - sırasını değiştirmeyi önerdiğin videolar (ör. `GÜN 23`, `GÜN 22`'den önce geliyorsa),
    - emin olmadığın başlıklar.
@@ -60,12 +64,13 @@ Bütün Strapi işlemleri `scripts/import-playlist.py` üzerinden yapılır (Pyt
    ```
    py scripts/import-playlist.py --course <slug> --csv <çalışma>/dersler.csv --dry-run
    ```
-   Her satır `oluşturulacak`, `mevcut ders bağlanıyor` ya da `zaten bu kursta` diye gelir. Başlığın sonuna `(<kurs adı>)` eklenmişse o başlık başka bir derste zaten kullanılıyordur (ders başlıkları sitede tekil olmalı); başlığı farklılaştırmayı öner. Sonunda `0 hata` görmeden gerçek aktarıma geçme.
+   Her satır `oluşturulacak`, `mevcut ders bağlanıyor` ya da `zaten bu kursta` diye gelir; altında `🏷` ile konu işi yazar (`konu oluşturuldu`, `… konusuna bağlandı`, `zaten … konusunda`). Başlığın sonuna `(<kurs adı>)` eklenmişse o başlık başka bir derste zaten kullanılıyordur (ders başlıkları sitede tekil olmalı); başlığı farklılaştırmayı öner. `başka bir derse ait` hatası, o konu adının başka bir dersin (ör. Fen Bilimleri) konusu olduğunu söyler: bu kurs için konuya ayırt edici bir ad ver. Sonunda `0 hata` görmeden gerçek aktarıma geçme.
 
 7. **Aktar.** 6. adımdaki komutu `--dry-run` olmadan çalıştır. Taslak istendiyse `--draft` ekle; uzak sunucuda, onay alındıysa `--yes` ekle. Betik aynı listeyi ikinci kez çalıştırınca derse dokunmaz, `zaten bu kursta` der. Yarıda kalan bir aktarımı aynı komutla güvenle sürdürebilirsin.
 
 8. **Teslim et.** Kullanıcıya şunları ver:
    - kaç dersin oluşturulduğu, kaçının bağlandığı, kaçının atlandığı,
+   - oluşturulan yeni konular ve konusuz kalan dersler,
    - çıkarılan videolar,
    - admin linki (`<STRAPI_URL>/admin/content-manager/collection-types/api::lesson.lesson`),
    - hocanın bakması gerekenler: taslaklar, açıklaması zayıf dersler.
@@ -81,6 +86,31 @@ Başlık, dersin **konusunu** söyler; kanalın, sınıfın ya da yayın takvimi
 - **Uzunluk:** 60 karakteri geçmesin. Konuyu uydurma ya da genişletme; başlıkta olmayan bir alt konuyu ekleme.
 - **Ders olmayan videolar** (kanal tanıtımı, "bu yıl ne bekliyor", canlı yayın duyurusu) için satırı silmeyi öner, kendiliğinden silme.
 - `--keep-titles` olmadan okuduysan `title` sütunu betiğin kaba temizliğidir. Yine de her satırı `raw_title`'a bakarak yeniden yaz.
+
+## Konu kuralları
+
+`konu` sütunu, dersin MEB programındaki **konusunun** adıdır: ünitenin altındaki konu başlığı. Bir konu birçok dersi kapsar; ders başlığı değildir.
+
+- **Örnek (8. sınıf matematik):** `Tam Kare Pozitif Tam Sayılar ve Karekökleri`, `Kareköklü Bir İfadeyi a√b Şeklinde Yazma` ve `Kareköklü İfadelerde Çarpma ve Bölme İşlemi` derslerinin üçünün de konusu `Kareköklü İfadeler`'dir.
+- **Mevcut ada uy:** Strapi'de o konu zaten varsa adını aynen yaz (büyük/küçük harf ve Türkçe karakter farkı sorun değil, betik slug üzerinden eşler; ama yazımı değiştirme). Aynı konu farklı sınıflarda geçiyorsa (ör. `Gazlar` 10. ve 11. sınıf kimyada) aynı adı kullan: betik konuya yeni sınıfı ekler.
+- **Bir konu tek bir derse aittir.** Konu adları dersler arasında tekildir. Fen Bilimleri ile Biyoloji'de benzer konular varsa farklı adlar seç (`Biyoçeşitlilik` fende, biyolojide `Canlıların Sınıflandırılması` gibi).
+- **Birden çok konu:** bir ders birkaç konuyu kapsıyorsa (ünite değerlendirme soruları gibi) adları noktalı virgülle ayır: `Doğrusal Denklemler;Eşitsizlikler`.
+- **Konusuz bırak:** yazılıya hazırlık, dönem sonu genel tekrarı, deneme sınavı çözümü gibi birçok üniteyi karıştıran derslerde hücreyi boş bırak. Tek bir konunun tekrarı ya da soru çözümü (`Gazlar – Genel Tekrar`) o konuya bağlanır.
+- **Ad biçimi:** MEB'deki yazımı kullan, ilk harfler büyük, en çok ~50 karakter: `Kimyasal Tepkimelerde Hız`, `Canlılarda Üreme, Büyüme ve Gelişme`. Sınıf ya da ders adı ekleme.
+
+Yeni konu oluştuğunda betik ona kursun dersini (subject) ve sınıflarını yazar. Kursun dersi seçili değilse konu derssiz oluşur ve betik uyarır; önce kursu düzelttir.
+
+### Daha önce aktarılmış derslere konu eklemek
+
+Kurstaki dersleri yeniden oluşturmadan konularına bağlamak için `konu` sütunu doldurulmuş CSV ile:
+
+```
+py scripts/import-playlist.py --konusuz                                   # hangi derslerin konusu yok
+py scripts/import-playlist.py --konu-ata --course <slug> --csv <dosya> --dry-run
+py scripts/import-playlist.py --konu-ata --course <slug> --csv <dosya>
+```
+
+`--konu-ata` dersleri video adresinden eşler, yani aynı videolar başka bir kursta da olsa aynı CSV işe yarar. `--csv` bir klasör de olabilir (ör. `content/ders-listeleri`): içindeki bütün listeler okunur. Uzak sunucuda `--yes` (ve canlı için `--canli`) gerekir. Normal aktarım da aynı işi yapar: `zaten bu kursta` olan derslerin konusu eksikse bağlar.
 
 ## Diğer alanlar
 

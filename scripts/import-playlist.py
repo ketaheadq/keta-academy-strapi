@@ -167,6 +167,144 @@ class StrapiClient:
         data = res.get("data", [])
         return data[0] if data else None
 
+    def all_pages(self, path: str) -> List[Dict[str, Any]]:
+        """Bir koleksiyonun bütün sayfalarını okur (path zaten ? içermeli)."""
+        rows, page = [], 1
+        while True:
+            res = self.request(f"{path}&pagination[page]={page}&pagination[pageSize]=100")
+            rows.extend(res.get("data", []))
+            if page >= res.get("meta", {}).get("pagination", {}).get("pageCount", 1):
+                return rows
+            page += 1
+
+
+# ─── Konular (MEB konu adları) ───────────────────────────────────────────────
+
+def parse_konular(value: str) -> List[str]:
+    """CSV'deki konu hücresi: bir ya da noktalı virgülle ayrılmış birkaç konu adı."""
+    return [k.strip() for k in (value or "").split(";") if k.strip()]
+
+
+def video_id(url: str) -> str:
+    """YouTube adresinden video kimliği; eşleşme bunun üzerinden yapılır."""
+    m = re.search(r"(?:v=|youtu\.be/|embed/|shorts/)([A-Za-z0-9_-]{11})", url or "")
+    return m.group(1) if m else (url or "").strip()
+
+
+class TopicIndex:
+    """
+    Strapi'deki konuları bir kez okur. Bir konu adı verildiğinde varsa onu seçer
+    (büyük/küçük harf ve Türkçe karakterden bağımsız, slug üzerinden), yoksa kursun
+    dersi (subject) ve sınıflarıyla oluşturur; dersi konunun "dersVideolari" alanına bağlar.
+    """
+
+    def __init__(self, strapi: "StrapiClient", dry_run: bool):
+        self.strapi = strapi
+        self.dry_run = dry_run
+        self.by_key: Dict[str, Dict[str, Any]] = {}
+        rows = strapi.all_pages(
+            "konular?fields[0]=ad&fields[1]=slug"
+            "&populate[ders][fields][0]=slug&populate[ders][fields][1]=title"
+            "&populate[siniflar][fields][0]=title"
+            "&populate[dersVideolari][fields][0]=slug"
+        )
+        for k in rows:
+            self.by_key[slugify(k["ad"])] = {
+                "documentId": k["documentId"],
+                "ad": k["ad"],
+                "ders": (k.get("ders") or {}).get("documentId"),
+                "dersAdi": (k.get("ders") or {}).get("title"),
+                "grades": {g["documentId"] for g in (k.get("siniflar") or [])},
+                "lessons": {les["documentId"] for les in (k.get("dersVideolari") or [])},
+            }
+        self.created: List[str] = []
+
+    def lessons_with_topic(self) -> Set[str]:
+        out: Set[str] = set()
+        for k in self.by_key.values():
+            out |= k["lessons"]
+        return out
+
+    def attach(self, name: str, lesson_id: str, subject: Optional[Dict[str, Any]], grade_ids: List[str]) -> str:
+        """Dersi konuya bağlar. Dönen metin yapılan işi anlatır; çakışmada hata fırlatır."""
+        key = slugify(name)
+        if not key:
+            raise ValueError(f'geçersiz konu adı: "{name}"')
+        subject_id = subject.get("documentId") if subject else None
+        konu = self.by_key.get(key)
+
+        if konu is None:
+            data: Dict[str, Any] = {"ad": name, "slug": key, "siniflar": grade_ids, "dersVideolari": [lesson_id]}
+            if subject_id:
+                data["ders"] = subject_id
+            if not self.dry_run:
+                created = self.strapi.request("konular", method="POST", data={"data": data}).get("data", {})
+                doc = created.get("documentId", "")
+            else:
+                doc = f"(yeni:{key})"
+            self.by_key[key] = {"documentId": doc, "ad": name, "ders": subject_id,
+                                "dersAdi": subject.get("title") if subject else None,
+                                "grades": set(grade_ids), "lessons": {lesson_id}}
+            self.created.append(name)
+            return f'konu oluşturuldu: "{name}"'
+
+        if konu["ders"] and subject_id and konu["ders"] != subject_id:
+            raise RuntimeError(
+                f'"{konu["ad"]}" konusu başka bir derse ait ({konu["dersAdi"]}). '
+                f"Bu kurs için konuya farklı bir ad verin."
+            )
+        missing_grades = [g for g in grade_ids if g not in konu["grades"]]
+        if lesson_id in konu["lessons"] and not missing_grades:
+            return f'zaten "{konu["ad"]}" konusunda'
+
+        data = {"dersVideolari": {"connect": [lesson_id]}}
+        if missing_grades:
+            data["siniflar"] = {"connect": missing_grades}
+        if subject_id and not konu["ders"]:
+            data["ders"] = subject_id
+        if not self.dry_run and not konu["documentId"].startswith("(yeni"):
+            self.strapi.request(f"konular/{konu['documentId']}", method="PUT", data={"data": data})
+        konu["lessons"].add(lesson_id)
+        konu["grades"].update(missing_grades)
+        if subject_id and not konu["ders"]:
+            konu["ders"] = subject_id
+        return f'"{konu["ad"]}" konusuna bağlandı'
+
+
+def course_context(strapi: "StrapiClient", slug: str) -> Optional[Dict[str, Any]]:
+    """Kurs, dersi (subject) ve sınıflarıyla; konu oluştururken bunlar kullanılır."""
+    res = strapi.request(
+        f"courses?filters[slug][$eq]={urllib.parse.quote(slug)}&status=draft"
+        f"&populate[subject][fields][0]=title&populate[subject][fields][1]=slug"
+        f"&populate[grades][fields][0]=title&pagination[pageSize]=1"
+    )
+    data = res.get("data", [])
+    return data[0] if data else None
+
+
+def course_lessons(strapi: "StrapiClient", course_id: str) -> List[Dict[str, Any]]:
+    """Kurstaki dersler, sırasıyla: documentId, başlık, slug, video adresi."""
+    rows = strapi.all_pages(
+        f"course-lessons?filters[course][documentId][$eq]={course_id}"
+        f"&populate[lesson][fields][0]=title&populate[lesson][fields][1]=slug&populate[lesson][fields][2]=videoURL"
+        f"&sort=order:asc"
+    )
+    return [r["lesson"] for r in rows if r.get("lesson")]
+
+
+def read_topic_map(csv_path: str) -> Dict[str, List[str]]:
+    """Video kimliği → konular. csv_path bir klasörse içindeki bütün .csv dosyaları okunur."""
+    path = Path(csv_path)
+    files = sorted(path.glob("*.csv")) if path.is_dir() else [path]
+    mapping: Dict[str, List[str]] = {}
+    for f in files:
+        with open(f, "r", encoding="utf-8") as fh:
+            for row in csv.DictReader(fh):
+                konular = parse_konular(row.get("konu", ""))
+                if row.get("url") and konular:
+                    mapping[video_id(row["url"])] = konular
+    return mapping
+
 
 # ─── YouTube Çalma Listesi Çıkarma ──────────────────────────────────────────
 
@@ -307,6 +445,7 @@ def read_csv_videos(csv_path: str) -> List[Dict[str, str]]:
                 "metaDescription": row.get("metaDescription") or "",
                 "keywords": row.get("keywords") or "",
                 "embeddable": (row.get("embeddable") or "").strip(),
+                "konu": (row.get("konu") or "").strip(),
             })
     return videos
 
@@ -317,7 +456,7 @@ def write_csv(path: str, videos: List[Dict[str, str]], course_title: str) -> Non
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     with open(csv_path, "w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(["url", "raw_title", "title", "slug", "description", "metaTitle", "metaDescription", "keywords", "embeddable"])
+        writer.writerow(["url", "raw_title", "title", "slug", "description", "metaTitle", "metaDescription", "keywords", "embeddable", "konu"])
         for v in videos:
             seo = build_seo(
                 v["title"],
@@ -337,6 +476,7 @@ def write_csv(path: str, videos: List[Dict[str, str]], course_title: str) -> Non
                 seo["metaDescription"],
                 seo["keywords"],
                 v.get("embeddable", ""),
+                v.get("konu", ""),
             ])
     print(f"💾 CSV dosyası kaydedildi: {path} ({len(videos)} video)\n")
 
@@ -361,6 +501,13 @@ def main():
     parser.add_argument("--yes", action="store_true", default=False, help="localhost dışındaki bir Strapi'ye yazmayı onaylar")
     parser.add_argument("--keep-titles", action="store_true", default=False, help="YouTube başlıklarını temizlemeden orijinal tutar")
     parser.add_argument("--check-course", metavar="KURS_SLUG", help="Kurstaki derslerin videolarının sitede oynatılabilir olup olmadığını kontrol eder; hiçbir şey yazmaz")
+    parser.add_argument("--konu-ata", action="store_true", default=False,
+                        help="Kurstaki mevcut dersleri --csv'deki 'konu' sütununa göre konulara bağlar (video adresiyle eşleşir). "
+                             "--csv bir klasör de olabilir. Konu yoksa oluşturulur, varsa seçilir. Yeni ders oluşturmaz.")
+    parser.add_argument("--konular", action="store_true", default=False,
+                        help="Strapi'deki konuları dersi, sınıfları ve ders sayısıyla listeler; hiçbir şey yazmaz")
+    parser.add_argument("--konusuz", action="store_true", default=False,
+                        help="Hiçbir konuya bağlı olmayan dersleri kurs kurs listeler (--course ile tek kurs); hiçbir şey yazmaz")
     parser.add_argument("--strapi-url", default=os.environ.get("STRAPI_URL"), help="Strapi adresi (varsayılan: STRAPI_URL env)")
     parser.add_argument("--strapi-token", default=os.environ.get("STRAPI_TOKEN"), help="Strapi API Token (varsayılan: STRAPI_TOKEN env)")
     parser.add_argument("--canli", action="store_true", default=False,
@@ -432,9 +579,81 @@ def main():
         bad = annotate_embed(videos)
         sys.exit(1 if bad else 0)
 
+    if args.konular:
+        rows = strapi.all_pages(
+            "konular?fields[0]=ad&populate[ders][fields][0]=title&populate[siniflar][fields][0]=title"
+            "&populate[dersVideolari][fields][0]=slug&sort=ad"
+        )
+        for k in rows:
+            grades = ", ".join(g["title"] for g in k.get("siniflar") or [])
+            print(f"  {k['ad']}\t{(k.get('ders') or {}).get('title') or '(ders yok)'}\t{grades or '(sınıf yok)'}"
+                  f"\t{len(k.get('dersVideolari') or [])} ders")
+        print(f"Toplam {len(rows)} konu.")
+        return
+
+    if args.konusuz:
+        topics = TopicIndex(strapi, dry_run=True)
+        with_topic = topics.lessons_with_topic()
+        res = strapi.request("courses?status=draft&fields[0]=slug&fields[1]=title&pagination[pageSize]=100&sort=slug")
+        courses = [c for c in res.get("data", []) if not args.course or c.get("slug") == args.course]
+        total = 0
+        for c in courses:
+            missing = [les for les in course_lessons(strapi, c["documentId"]) if les["documentId"] not in with_topic]
+            if missing:
+                total += len(missing)
+                print(f"\n📚 {c.get('slug')}: konusuz {len(missing)} ders")
+                for les in missing:
+                    print(f"   - {les.get('title')}")
+        print(f"\nToplam konusuz ders bağlantısı: {total}")
+        return
+
     if not args.course:
         print("HATA: --course <slug> gerekir (kurs listesi için --list-courses).", file=sys.stderr)
         sys.exit(1)
+
+    if args.konu_ata:
+        if not args.csv:
+            print("HATA: --konu-ata için --csv <dosya ya da klasör> gerekir ('konu' sütunu olan).", file=sys.stderr)
+            sys.exit(1)
+        if not is_local and not args.dry_run and not args.yes:
+            print(f"HATA: {args.strapi_url} yerel değil. Önce --dry-run ile bakın; yazmak için --yes ekleyin.", file=sys.stderr)
+            sys.exit(1)
+        course = course_context(strapi, args.course)
+        if not course:
+            print(f'HATA: "{args.course}" kursu bulunamadı.', file=sys.stderr)
+            sys.exit(1)
+        topic_map = read_topic_map(args.csv)
+        topics = TopicIndex(strapi, dry_run=args.dry_run)
+        subject = course.get("subject")
+        grade_ids = [g["documentId"] for g in (course.get("grades") or [])]
+        print(f"📚 Kurs: {course.get('title')}  ·  ders: {(subject or {}).get('title') or '(yok)'}"
+              f"  ·  sınıf: {', '.join(g['title'] for g in course.get('grades') or []) or '(yok)'}\n")
+        if not subject:
+            print("⚠  Kursun dersi (subject) seçili değil: yeni konular derssiz oluşur. Admin panelinden seçin.\n")
+        counts = {"linked": 0, "already": 0, "no_topic": 0, "failed": 0}
+        for les in course_lessons(strapi, course["documentId"]):
+            names = topic_map.get(video_id(les.get("videoURL") or ""))
+            label = les.get("title")
+            if not names:
+                counts["no_topic"] += 1
+                print(f"·  {label}: CSV'de konusu yok")
+                continue
+            for name in names:
+                try:
+                    note = topics.attach(name, les["documentId"], subject, grade_ids)
+                    counts["already" if note.startswith("zaten") else "linked"] += 1
+                    print(f"{'⏭ ' if note.startswith('zaten') else '🏷 '} {label}: {note}")
+                except Exception as e:
+                    counts["failed"] += 1
+                    print(f"❌ {label}: {e}", file=sys.stderr)
+        print(
+            f"\n{'[dry-run] ' if args.dry_run else ''}Bitti: {counts['linked']} bağlantı, "
+            f"{counts['already']} zaten vardı, {counts['no_topic']} ders konusuz kaldı, "
+            f"{len(topics.created)} yeni konu, {counts['failed']} hata."
+        )
+        if topics.created:
+            print("Yeni konular: " + ", ".join(topics.created))
+        sys.exit(1 if counts["failed"] else 0)
     if not playlist_url and not args.csv:
         print("HATA: Çalma listesi URL'si veya --csv <dosya> belirtilmelidir.", file=sys.stderr)
         sys.exit(1)
@@ -442,8 +661,8 @@ def main():
         print(f"HATA: {args.strapi_url} yerel değil. Önce --dry-run ile bakın; yazmak için --yes ekleyin.", file=sys.stderr)
         sys.exit(1)
 
-    # 1. Kursu bul
-    course = strapi.find_one("courses", "slug", args.course)
+    # 1. Kursu bul (dersi ve sınıflarıyla: konular bunlarla oluşturulur)
+    course = course_context(strapi, args.course)
     if not course:
         print(f'HATA: "{args.course}" slug\'ına sahip kurs Strapi\'de bulunamadı! (--list-courses ile bakın)', file=sys.stderr)
         sys.exit(1)
@@ -492,7 +711,23 @@ def main():
         write_csv(args.save_csv, videos, course_title)
 
     # 6. Strapi'ye aktarım döngüsü
-    stats = {"created": 0, "reused": 0, "skipped": 0, "failed": 0}
+    stats = {"created": 0, "reused": 0, "skipped": 0, "failed": 0, "topics": 0, "no_topic": 0}
+
+    # Konular: CSV'nin 'konu' sütunu. Konu varsa seçilir, yoksa kursun dersi ve sınıflarıyla oluşturulur.
+    topics = TopicIndex(strapi, dry_run=args.dry_run) if any(v.get("konu") for v in videos) else None
+    subject = course.get("subject")
+    grade_ids = [g["documentId"] for g in (course.get("grades") or [])]
+
+    def link_topics(v: Dict[str, str], lesson_id: str, label: str) -> None:
+        names = parse_konular(v.get("konu", ""))
+        if not names:
+            stats["no_topic"] += 1
+            return
+        for name in names:
+            note = topics.attach(name, lesson_id, subject, grade_ids)  # type: ignore[union-attr]
+            if not note.startswith("zaten"):
+                stats["topics"] += 1
+            print(f"   🏷  {note}")
 
     for idx, v in enumerate(videos, start=1):
         title = v["title"]
@@ -505,10 +740,14 @@ def main():
 
             lesson_slug = slugify(v.get("slug") or "") or f"{slugify(args.course)}-{slugify(title)}"
 
-            # Zaten bu kursa bağlı mı?
+            # Zaten bu kursa bağlı mı? (Konusu yoksa yine de bağlanır: aynı komut eski aktarımları tamamlar.)
             if lesson_slug in linked_slugs:
                 stats["skipped"] += 1
                 print(f"⏭  {label}: zaten bu kursta")
+                if topics:
+                    existing = strapi.find_one("lessons", "slug", lesson_slug)
+                    if existing:
+                        link_topics(v, existing["documentId"], label)
                 continue
 
             # Strapi'de bu slug ile ders var mı?
@@ -523,6 +762,8 @@ def main():
                     stats["skipped"] += 1
                     linked_slugs.add(lesson_slug)
                     print(f"⏭  {label}: zaten bu kursta")
+                    if topics:
+                        link_topics(v, lesson["documentId"], label)
                     continue
 
                 stats["reused"] += 1
@@ -573,6 +814,10 @@ def main():
                 })
 
             linked_slugs.add(lesson_slug)
+            if topics:
+                link_topics(v, lesson["documentId"], label)
+            else:
+                stats["no_topic"] += 1
 
         except Exception as e:
             stats["failed"] += 1
@@ -581,7 +826,10 @@ def main():
     print(
         f"\n{'[dry-run] ' if args.dry_run else ''}Bitti: "
         f"{stats['created']} oluşturuldu, {stats['reused']} mevcut ders bağlandı, "
-        f"{stats['skipped']} atlandı, {stats['failed']} hata."
+        f"{stats['skipped']} atlandı, {stats['failed']} hata. "
+        f"Konu: {stats['topics']} bağlantı"
+        + (f", {len(topics.created)} yeni konu ({', '.join(topics.created)})" if topics and topics.created else "")
+        + f", konusuz {stats['no_topic']} ders."
     )
     if stats["failed"]:
         sys.exit(1)
