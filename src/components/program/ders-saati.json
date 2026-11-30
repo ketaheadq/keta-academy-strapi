@@ -1,0 +1,20 @@
+{
+	"collectionName": "components_program_ders_saatleri",
+	"info": {
+		"displayName": "Ders saati",
+		"description": "Programdaki bir ders ve haftada kaç saat yapıldığı."
+	},
+	"options": {},
+	"attributes": {
+		"ders": {
+			"type": "string",
+			"required": true
+		},
+		"haftalikSaat": {
+			"type": "integer",
+			"required": true,
+			"min": 1,
+			"default": 1
+		}
+	}
+}
