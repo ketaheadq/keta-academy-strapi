@@ -30,5 +30,16 @@ export default {
 				middlewares: [],
 			},
 		},
+		{
+			// The signed-in student's own grade and goal. Only those two fields can change.
+			method: "PUT",
+			path: "/profil",
+			handler: "auth.updateProfile",
+			config: {
+				auth: false, // The controller checks the JWT and only ever touches that user
+				policies: [],
+				middlewares: [],
+			},
+		},
 	],
 };

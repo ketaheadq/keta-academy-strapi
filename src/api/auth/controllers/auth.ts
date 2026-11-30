@@ -143,6 +143,8 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 				blocked: user.blocked,
 				createdAt: user.createdAt,
 				updatedAt: user.updatedAt,
+				sinif: user.sinif ?? null,
+				hedef: user.hedef ?? null,
 				...(user.firstName && { firstName: user.firstName }),
 				...(user.lastName && { lastName: user.lastName }),
 				...(user.profilePicture && { profilePicture: user.profilePicture }),
@@ -202,6 +204,53 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 		}
 	},
 
+	/**
+	 * PUT /api/profil { sinif?: 5–12 | null, hedef?: "okul" | "lgs" | "yks" | null }
+	 * Sets the signed-in student's grade and goal (signup step, Google sign-ups, later changes).
+	 */
+	async updateProfile(ctx) {
+		const authHeader = ctx.request.headers.authorization;
+		if (!authHeader?.startsWith("Bearer ")) return ctx.unauthorized("Giriş yapmanız gerekiyor");
+		let decoded: { id?: number } | null = null;
+		try {
+			decoded = await strapi
+				.plugin("users-permissions")
+				.service("jwt")
+				.verify(authHeader.substring(7));
+		} catch {
+			return ctx.unauthorized("Oturum geçersiz");
+		}
+		if (!decoded?.id) return ctx.unauthorized("Oturum geçersiz");
+
+		const user = await strapi.db
+			.query("plugin::users-permissions.user")
+			.findOne({ where: { id: decoded.id } });
+		if (!user || user.blocked) return ctx.unauthorized("Kullanıcı bulunamadı");
+
+		const body = (ctx.request.body ?? {}) as { sinif?: unknown; hedef?: unknown };
+		const data: { sinif?: number | null; hedef?: string | null } = {};
+		if ("sinif" in body) {
+			const sinif = body.sinif === null ? null : Number(body.sinif);
+			if (sinif !== null && !(Number.isInteger(sinif) && sinif >= 5 && sinif <= 12)) {
+				return ctx.badRequest("Sınıf 5 ile 12 arasında olmalı");
+			}
+			data.sinif = sinif;
+		}
+		if ("hedef" in body) {
+			const hedef = body.hedef === null ? null : String(body.hedef);
+			if (hedef !== null && !["okul", "lgs", "yks"].includes(hedef)) {
+				return ctx.badRequest("Hedef okul, lgs ya da yks olmalı");
+			}
+			data.hedef = hedef;
+		}
+		if (!Object.keys(data).length) return ctx.badRequest("Güncellenecek alan yok");
+
+		const updated = await strapi.db
+			.query("plugin::users-permissions.user")
+			.update({ where: { id: user.id }, data });
+		ctx.send({ sinif: updated.sinif ?? null, hedef: updated.hedef ?? null });
+	},
+
 	async verifyToken(ctx) {
 		try {
 			const authHeader = ctx.request.headers.authorization;
@@ -251,6 +300,8 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 				role: user.role?.name || "authenticated",
 				createdAt: user.createdAt,
 				updatedAt: user.updatedAt,
+				sinif: user.sinif ?? null,
+				hedef: user.hedef ?? null,
 				...(user.firstName && { firstName: user.firstName }),
 				...(user.lastName && { lastName: user.lastName }),
 				...(user.profilePicture && { profilePicture: user.profilePicture }),

@@ -15,6 +15,13 @@ export default ({ env }) => ({
 						},
 					},
 	},
+	"users-permissions": {
+		config: {
+			// Fields a student may send when signing up, besides username, email and password.
+			// Values are still checked against the user schema (sinif 5–12, hedef enum).
+			register: { allowedFields: ["sinif", "hedef"] },
+		},
+	},
 	documentation: {
 		enabled: true,
 		config: {
