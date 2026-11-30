@@ -79,8 +79,10 @@ export default {
 		if (mesaj.length > MAX_MESAJ_LENGTH) {
 			return bad(ctx, `Not en fazla ${MAX_MESAJ_LENGTH} karakter olabilir.`);
 		}
-		if (body.kvkkOnayi !== true || body.aramaOnayi !== true) {
-			return bad(ctx, "Devam etmek için iki onayı da işaretleyin.");
+		// Only the notice is acknowledged. The call itself needs no consent box: the parent asks
+		// for it by sending the form (KVKK principle decision 2026/347).
+		if (body.kvkkOnayi !== true) {
+			return bad(ctx, "Devam etmek için aydınlatma metnini okuduğunuzu işaretleyin.");
 		}
 
 		const input: OnKayitInput = {

@@ -134,7 +134,6 @@ export async function createOnKayit(
 			programAdi: program.ad,
 			fiyat: program.fiyat,
 			kvkkOnayi: true,
-			aramaOnayi: true,
 			onaySurumu: input.onaySurumu,
 			kaynak: input.kaynak,
 			kullanici: input.kullanici,
@@ -168,7 +167,6 @@ export async function refreshOnKayit(
 		veliAdSoyad: input.veliAdSoyad,
 		mesaj: input.mesaj,
 		kvkkOnayi: true,
-		aramaOnayi: true,
 		onaySurumu: input.onaySurumu,
 		...(deneme ?? {}),
 	};
