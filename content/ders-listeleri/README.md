@@ -4,6 +4,8 @@ Her `<kurs-slug>.csv` dosyası bir kursun aktarıma hazır ders listesidir: vide
 
 Canlıya aktarmak için `aktar-canli.py` kullanılır (talimatlar dosyanın başında).
 
+**Konular:** `konu` sütunu her dersin MEB konusudur (birden çoksa `;` ile ayrılır, yazılıya hazırlık gibi karma derslerde boştur). Aktarım sırasında o adla bir konu varsa seçilir, yoksa kursun dersi ve sınıfıyla oluşturulur; ders konuya bağlanır. Daha önce aktarılmış derslerin konuları için: `py scripts/import-playlist.py --konu-ata --course <kurs-slug> --csv content/ders-listeleri` (önce `--dry-run`). 16 listede 495 dersin 447'sinin konusu var.
+
 ## Hazırlık: 30 Kasım 2026
 
 Her kurs için verilen listeler sırayla tarandı; **ilk temiz listede durulup** diğerlerine bakılmadı. Bir liste, tek bir video bile sitede oynamıyorsa ya da gizli/silinmişse reddedildi.
