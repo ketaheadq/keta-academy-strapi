@@ -159,3 +159,4 @@ venv/
 # AI coding tools
 .qodo/
 .antigravity/
+.qoder/
