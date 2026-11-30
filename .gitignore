@@ -155,3 +155,7 @@ __pycache__/
 .venv/
 venv/
 
+
+# AI coding tools
+.qodo/
+.antigravity/
