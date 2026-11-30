@@ -1,11 +1,11 @@
 {
 	"kind": "collectionType",
-	"collectionName": "ders_programlari",
+	"collectionName": "programlar",
 	"info": {
-		"singularName": "ders-programi",
-		"pluralName": "ders-programlari",
-		"displayName": "Ders Programı",
-		"description": "Programlar sayfasındaki grup dersleri, paketler ve kamplar. Fiyat ve ders saatleri buradan değişir."
+		"singularName": "program",
+		"pluralName": "programlar",
+		"displayName": "Program",
+		"description": "Sitedeki ücretli grup programları: tek ders, paket ve kamp. Fiyat, ders planı, sınıflar ve kamp tarihleri buradan değişir."
 	},
 	"options": {
 		"draftAndPublish": false
@@ -18,7 +18,8 @@
 		},
 		"slug": {
 			"type": "uid",
-			"targetField": "ad"
+			"targetField": "ad",
+			"required": true
 		},
 		"kademe": {
 			"type": "enumeration",
@@ -38,6 +39,16 @@
 			"required": true,
 			"default": "tek_ders"
 		},
+		"minSinif": {
+			"type": "integer",
+			"min": 5,
+			"max": 12
+		},
+		"maxSinif": {
+			"type": "integer",
+			"min": 5,
+			"max": 12
+		},
 		"aciklama": {
 			"type": "text"
 		},
@@ -49,6 +60,12 @@
 		"sureHafta": {
 			"type": "integer",
 			"min": 1
+		},
+		"baslangicTarihi": {
+			"type": "date"
+		},
+		"sonKayitTarihi": {
+			"type": "date"
 		},
 		"fiyat": {
 			"type": "integer",

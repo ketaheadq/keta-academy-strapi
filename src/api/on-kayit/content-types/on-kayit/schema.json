@@ -1,0 +1,96 @@
+{
+	"kind": "collectionType",
+	"collectionName": "on_kayitlar",
+	"info": {
+		"singularName": "on-kayit",
+		"pluralName": "on-kayitlar",
+		"displayName": "Ön Kayıt",
+		"description": "Program sayfasındaki formdan gelen ön kayıtlar (velinin aranacağı liste). Ödeme alınıp öğrenci gruba yerleşince durum Kesinleşti yapılır."
+	},
+	"options": {
+		"draftAndPublish": false
+	},
+	"pluginOptions": {},
+	"attributes": {
+		"ogrenciAdSoyad": {
+			"type": "string",
+			"required": true
+		},
+		"sinif": {
+			"type": "integer",
+			"required": true,
+			"min": 5,
+			"max": 12
+		},
+		"veliAdSoyad": {
+			"type": "string",
+			"required": true
+		},
+		"veliTelefonu": {
+			"type": "string",
+			"required": true
+		},
+		"mesaj": {
+			"type": "text"
+		},
+		"durum": {
+			"type": "enumeration",
+			"enum": ["Aranacak", "Arandi", "Ulasilamadi", "Kesinlesti", "Vazgecti"],
+			"required": true,
+			"default": "Aranacak"
+		},
+		"aramaNotlari": {
+			"type": "component",
+			"component": "rapor.arama-notu",
+			"repeatable": true
+		},
+		"program": {
+			"type": "relation",
+			"relation": "manyToOne",
+			"target": "api::program.program"
+		},
+		"programAdi": {
+			"type": "string"
+		},
+		"fiyat": {
+			"type": "integer"
+		},
+		"kvkkOnayi": {
+			"type": "boolean",
+			"default": false
+		},
+		"aramaOnayi": {
+			"type": "boolean",
+			"default": false
+		},
+		"onaySurumu": {
+			"type": "string"
+		},
+		"sinavSonucu": {
+			"type": "relation",
+			"relation": "manyToOne",
+			"target": "api::sinav-sonucu.sinav-sonucu"
+		},
+		"denemeBaslik": {
+			"type": "string"
+		},
+		"net": {
+			"type": "decimal"
+		},
+		"raporLinki": {
+			"type": "string"
+		},
+		"kaynak": {
+			"type": "string"
+		},
+		"bildirimHatasi": {
+			"type": "text"
+		},
+		"kullanici": {
+			"type": "relation",
+			"relation": "manyToOne",
+			"target": "plugin::users-permissions.user",
+			"private": true
+		}
+	}
+}
