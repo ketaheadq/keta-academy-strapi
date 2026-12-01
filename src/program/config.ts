@@ -27,7 +27,7 @@ export function sinifAraligi(program: {
 }
 
 /** A date in Istanbul as "YYYY-MM-DD", the form Strapi `date` fields use. */
-export function todayInIstanbul(now = new Date()): string {
+function todayInIstanbul(now = new Date()): string {
 	const parts = new Intl.DateTimeFormat("en-US", {
 		timeZone: "Europe/Istanbul",
 		year: "numeric",

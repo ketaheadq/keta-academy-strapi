@@ -19,9 +19,9 @@ export type OnKayitInput = {
 	raporAnahtari: string | null;
 };
 
-export type ProgramRow = { id: number; documentId: string; ad: string; fiyat: number };
+type ProgramRow = { id: number; documentId: string; ad: string; fiyat: number };
 
-export type ExistingOnKayit = {
+type ExistingOnKayit = {
 	id: number;
 	documentId: string;
 	ogrenciAdSoyad: string;

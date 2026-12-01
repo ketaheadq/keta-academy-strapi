@@ -1,5 +1,5 @@
 export const LETTERS = ["A", "B", "C", "D", "E"] as const;
-export type Letter = (typeof LETTERS)[number];
+type Letter = (typeof LETTERS)[number];
 
 export type QuestionForScoring = {
 	dogruSecenek: Letter;

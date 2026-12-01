@@ -17,8 +17,8 @@ export const EXAM_TYPES = ["LGS", "TYT", "AYT", "Okul"] as const;
 export const DIFFICULTIES = ["Kolay", "Orta", "Zor"] as const;
 const MAX_QUESTIONS = 100;
 
-export type OptionInput = { metin?: string | null; gorsel?: number | null };
-export type QuestionInput = {
+type OptionInput = { metin?: string | null; gorsel?: number | null };
+type QuestionInput = {
 	metin: string;
 	gorsel?: number | null;
 	secenekler: OptionInput[];
@@ -46,7 +46,7 @@ export type ExamInput = {
 };
 
 /** Plain text → Strapi blocks: one paragraph per line, "- " lines grouped into a list. */
-export function textToBlocks(text: string | null | undefined) {
+function textToBlocks(text: string | null | undefined) {
 	const lines = String(text ?? "")
 		.replace(/\r\n?/g, "\n")
 		.split("\n")
@@ -76,7 +76,7 @@ export function textToBlocks(text: string | null | undefined) {
 
 /** Strapi blocks → the plain text format above (lists come back as "- " lines). */
 // biome-ignore lint/suspicious/noExplicitAny: Strapi blocks
-export function blocksToPlain(blocks: any): string {
+function blocksToPlain(blocks: any): string {
 	if (!Array.isArray(blocks)) return "";
 	// biome-ignore lint/suspicious/noExplicitAny: see above
 	const inline = (nodes: any[]): string =>

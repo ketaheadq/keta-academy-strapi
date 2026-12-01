@@ -39,50 +39,13 @@ export type ReportComment = {
 	kapanis: string;
 };
 
-export type CommentResult = { yorum: ReportComment; provider: string; model: string };
+type CommentResult = { yorum: ReportComment; provider: string; model: string };
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODEL = "gemini-3.8-flash";
 
 const MAX_OUTPUT_TOKENS = 4000;
 const TIMEOUT_MS = 90_000;
-
-/** JSON Schema of the comment; given to the model in the prompt and checked again by parseComment. */
-export const COMMENT_SCHEMA = {
-	type: "object",
-	additionalProperties: false,
-	required: ["genelDegerlendirme", "konuYorumlari", "soruIpuclari", "calismaPlani", "kapanis"],
-	properties: {
-		genelDegerlendirme: { type: "string", description: "2–4 cümlelik genel değerlendirme" },
-		konuYorumlari: {
-			type: "array",
-			description: "Zayıf konuların her biri için bir yorum",
-			items: {
-				type: "object",
-				additionalProperties: false,
-				required: ["konu", "yorum"],
-				properties: { konu: { type: "string" }, yorum: { type: "string" } },
-			},
-		},
-		soruIpuclari: {
-			type: "array",
-			description:
-				"Yalnızca verideki çözüme ve soru metnine dayanarak somut bir ipucu yazılabilen sorular için; emin olunamayan sorular eklenmez",
-			items: {
-				type: "object",
-				additionalProperties: false,
-				required: ["no", "ipucu"],
-				properties: { no: { type: "integer" }, ipucu: { type: "string" } },
-			},
-		},
-		calismaPlani: {
-			type: "array",
-			description: "3–5 maddelik bir haftalık çalışma planı",
-			items: { type: "string" },
-		},
-		kapanis: { type: "string", description: "Cesaretlendiren 1–2 cümlelik kapanış" },
-	},
-} as const;
 
 const SYSTEM_PROMPT = `Sen KetaLearn'de matematik öğretmeni Çağlar Hoca'nın deneme sınavı raporu için yorumları taslak olarak yazıyorsun. Rapor bir PDF olarak öğrenciye ve velisine gidecek; yorumlar makine çıktısı gibi değil, sıcak ama ölçülü bir öğretmen notu gibi okunmalı.
 
@@ -185,7 +148,7 @@ function isSpecificHint(hint: string) {
  * Parses and checks the AI's JSON. Keeps only topics and questions that exist in the input,
  * strips any link, and fails when the essential parts are missing.
  */
-export function parseComment(raw: string, input: CommentInput): ReportComment {
+function parseComment(raw: string, input: CommentInput): ReportComment {
 	const json = raw
 		.trim()
 		.replace(/^```(?:json)?\s*/i, "")

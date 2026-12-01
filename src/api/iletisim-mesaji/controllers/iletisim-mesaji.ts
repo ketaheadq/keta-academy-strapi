@@ -18,7 +18,7 @@ const KATEGORILER = {
 type Kategori = keyof typeof KATEGORILER;
 
 /** Max new messages per e-mail address in 24 hours (limits abuse). */
-export const MAX_MESSAGES_PER_EMAIL_PER_DAY = 5;
+const MAX_MESSAGES_PER_EMAIL_PER_DAY = 5;
 export const MAX_MESAJ_LENGTH = 5000;
 const MAX_KONU_LENGTH = 150;
 

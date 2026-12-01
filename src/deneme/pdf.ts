@@ -26,7 +26,7 @@ const C = {
 
 const MARGIN = 50;
 
-export type PdfInput = {
+type PdfInput = {
 	ad: string;
 	yakinlik: "Veli" | "Ogrenci" | "Diger";
 	aramaIzni: boolean;

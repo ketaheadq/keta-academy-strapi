@@ -197,7 +197,7 @@ async function rank(strapi: Core.Strapi, denemeDocumentId: string, net: number) 
 }
 
 /** Builds the report data, writes the AI comment and decides whether it can be sent right away. */
-export async function prepareReport(strapi: Core.Strapi, talepId: number) {
+async function prepareReport(strapi: Core.Strapi, talepId: number) {
 	const talep = await strapi.db.query(UIDS.talep).findOne({
 		where: { id: talepId },
 		populate: {
@@ -375,7 +375,7 @@ async function notifyTeacher(strapi: Core.Strapi, talepId: number) {
 	}
 }
 
-export type NewRequest = {
+type NewRequest = {
 	adSoyad: string;
 	telefon: string;
 	yakinlik: "Veli" | "Ogrenci" | "Diger";

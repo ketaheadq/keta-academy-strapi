@@ -68,7 +68,7 @@ Bu şartlar Türkiye Cumhuriyeti hukukuna tabidir. Uyuşmazlıklarda, tüketici 
 `;
 
 /** The mini format above → Strapi blocks. */
-export function textToLegalBlocks(text: string) {
+function textToLegalBlocks(text: string) {
 	// biome-ignore lint/suspicious/noExplicitAny: Strapi blocks are a loose JSON tree
 	const blocks: any[] = [];
 	for (const raw of text.split("\n")) {
