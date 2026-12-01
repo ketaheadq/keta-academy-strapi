@@ -9,7 +9,6 @@ Verified on 2026-12-02 against `node_modules` after `yarn install` (Yarn 1, `yar
 | `@strapi/strapi`                     | 5.64.0           | The CMS: content API, admin panel, `strapi build` / `start`.                                    |
 | `@strapi/plugin-users-permissions`   | 5.64.0           | Members, JWT auth, roles; the public/authenticated permissions set up in `src/index.ts`.        |
 | `@strapi/plugin-documentation`       | 5.64.0           | OpenAPI documentation of the API.                                                               |
-| `@strapi/plugin-cloud`               | 5.64.0           | Strapi Cloud plugin, installed by the Strapi template.                                          |
 | `@strapi/provider-upload-cloudinary` | 5.64.0           | Media uploads to Cloudinary (`UPLOAD_PROVIDER`, `config/plugins.ts`).                           |
 | `dejavu-fonts-ttf`                   | 2.37.3           | Font with Turkish letters for the PDF exam report (`src/deneme/pdf.ts`).                        |
 | `googleapis`                         | 190.0.0          | Google OAuth sign-in for the site and the app (`src/api/auth/controllers/auth.ts`).             |
@@ -20,7 +19,6 @@ Verified on 2026-12-02 against `node_modules` after `yarn install` (Yarn 1, `yar
 | `react`                              | 18.3.1           | Admin panel runtime; Strapi 5.64 requires React 18 (peer `^18.0.0`).                            |
 | `react-dom`                          | 18.3.1           | Admin panel renderer; same peer range.                                                          |
 | `react-router-dom`                   | 6.30.6           | Admin panel routing; Strapi 5.64 requires `^6.30.3`.                                            |
-| `strapi-plugin-slugify`              | 2.3.8            | Not configured in `config/plugins.ts` and built for Strapi 4 (see "Open points").               |
 | `styled-components`                  | 6.7.0            | Admin panel styling; Strapi peer `^6.0.0`.                                                      |
 
 ## Development dependencies
@@ -64,9 +62,7 @@ Take these with the Strapi release that allows them, not before.
 
 **Checks after the update:** `biome ci .` (no issues), `tsc --noEmit` with TypeScript 7 (no errors), `strapi build` (TS compile and admin panel build pass).
 
-**Open points:**
-
-- `strapi-plugin-slugify` 2.3.8 is a Strapi 4 plugin: it pulls a second, Strapi 4 copy of `@strapi/strapi` and `@strapi/helper-plugin` into `node_modules` (the peer warnings during `yarn install`), and nothing configures it. Slugs are made in code (`src/soru-yazari/format.ts`). Candidate for removal after checking the admin panel without it.
+**Open points:** `strapi-plugin-slugify` was removed on 2026-12-02 (see below).
 
 ## Update 2026-12-02: Node 26
 
@@ -78,6 +74,17 @@ The runtime moved from Node 22 to Node 26 (allowed by Strapi 5.64's `engines`: `
 - `tsconfig.json`: `lib` from `ES2020` to `ES2022`. `@types/node` 26 no longer declares `Array.prototype.at`, which `src/legal/terms.ts` and `src/soru-yazari/format.ts` use. `target` stays `ES2019`, so emitted code is unchanged.
 
 **Checks:** `tsc --noEmit` (no errors), `biome ci .` (no issues), `strapi build` (passes) on Node 26.11.0. The Docker image was not built locally.
+
+## Update 2026-12-02: unused plugins removed
+
+Audit (`pnpm import` of `yarn.lock` in a scratch folder, then `pnpm audit`) found 191 advisories: 5 critical, 80 high, 87 moderate, 19 low. Removed two plugins nothing in the code uses:
+
+- `strapi-plugin-slugify` 2.3.8: a Strapi 4 plugin that pulled a second, Strapi 4 copy of `@strapi/strapi` into `node_modules`. Slugs are made in code (`src/soru-yazari/format.ts`).
+- `@strapi/plugin-cloud` 5.64.0: only for hosting on Strapi Cloud; deploys use the Docker image on GHCR.
+
+After: 70 advisories (1 critical, 33 high, 27 moderate, 9 low), all transitive through Strapi 5.64 core (`undici`, `fast-uri`, `tar`, `ws`, `zod`, `js-yaml`, `brace-expansion`, `react-router` and others). The critical one is `cross-spawn` 7.0.6 (command injection when spawning batch files on Windows), not reachable in the Linux Docker image. These wait for Strapi releases; Yarn `resolutions` could force patched versions but risk breaking Strapi.
+
+**Checks:** `tsc --noEmit`, `biome ci .`, `strapi build` pass. Admin panel and `strapi start` not tried against a database.
 
 ## How to update
 
