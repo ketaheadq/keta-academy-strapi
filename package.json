@@ -49,5 +49,19 @@
 	"strapi": {
 		"uuid": "8a8e9f11-c6d4-41ba-8484-e4e9af831525",
 		"installId": "821467e32d4f8abd89d3eac123b7f4c34138e602088c1ada52f5ee09219d671f"
+	},
+	"resolutions": {
+		"@babel/core": "7.29.16",
+		"cross-spawn": "7.1.2",
+		"fast-uri": "3.1.9",
+		"js-yaml": "4.3.2",
+		"lodash-es": "4.18.1",
+		"postcss-selector-parser": "7.2.1",
+		"tmp": "0.2.7",
+		"ws": "8.23.1",
+		"**/cheerio/undici": "7.30.2",
+		"**/@strapi/cloud-cli/minimatch": "11.0.10",
+		"**/fork-ts-checker-webpack-plugin/minimatch/brace-expansion": "1.1.22",
+		"**/broadcast-channel/rimraf/glob/minimatch/brace-expansion": "1.1.22"
 	}
 }

@@ -86,6 +86,35 @@ After: 70 advisories (1 critical, 33 high, 27 moderate, 9 low), all transitive t
 
 **Checks:** `tsc --noEmit`, `biome ci .`, `strapi build` pass. Admin panel and `strapi start` not tried against a database.
 
+## Update 2026-12-02: resolutions for transitive advisories
+
+`resolutions` in `package.json` force patched versions of transitive packages, each within the major the dependent asks for:
+
+| Resolution key                                                | Forced to | Was     | Pulled in by                            |
+| ------------------------------------------------------------- | --------- | ------- | --------------------------------------- |
+| `@babel/core`                                                 | 7.29.16   | 7.29.0  | `jscodeshift` (Strapi generators)       |
+| `cross-spawn`                                                 | 7.1.2     | 7.0.6   | `execa`, `cross-env` (was the critical) |
+| `fast-uri`                                                    | 3.1.9     | 3.1.0   | `ajv`                                   |
+| `js-yaml`                                                     | 4.3.2     | 4.1.1   | `cosmiconfig`, `load-yaml-file`         |
+| `lodash-es`                                                   | 4.18.1    | 4.17.23 | `formik`, `yup`                         |
+| `postcss-selector-parser`                                     | 7.2.1     | 7.1.1   | `postcss-modules-*` (admin build)       |
+| `tmp`                                                         | 0.2.7     | 0.2.5   | `jscodeshift`                           |
+| `ws`                                                          | 8.23.1    | 8.21.2  | `@strapi/data-transfer` (pins 8.21.2)   |
+| `**/cheerio/undici`                                           | 7.30.2    | 7.24.6  | `cheerio` (documentation plugin)        |
+| `**/@strapi/cloud-cli/minimatch`                              | 11.0.10   | 11.0.1  | `@strapi/cloud-cli` (pins 11.0.1)       |
+| `**/fork-ts-checker-webpack-plugin/minimatch/brace-expansion` | 1.1.22    | 1.1.13  | `minimatch@3`                           |
+| `**/broadcast-channel/rimraf/glob/minimatch/brace-expansion`  | 1.1.22    | 1.1.13  | `minimatch@3`                           |
+
+`undici`, `minimatch` and `brace-expansion` are scoped by path because other majors of them are installed (`undici` 6 and 8, `minimatch` 3 and 10, `brace-expansion` 5) and must stay. `yarn install` warns that `ws` and `minimatch` resolutions are "incompatible" with exact pins in Strapi; the resolutions still apply (see `yarn.lock`).
+
+**Not resolved**, because the only fix is a new major that the dependent does not support: `react-router` 6.30.6 (fix in 7), `zod` 3.25.76 (fix in 4), `tar` 7.5.22 (fix in 8), `glob` 13.0.7 (fix in 14), `minimatch` 10.2.6 (fix in 11), `@hono/node-server` 1.19.19 (fix in 2). These wait for Strapi.
+
+Audit after: 12 reported (5 high, 7 moderate). The `ws` 8.21.2 and `minimatch` 11.0.1 entries are false positives of `pnpm import`, which ignores these two resolutions; `yarn.lock` has 8.23.1 and 11.0.10.
+
+**Checks:** `tsc --noEmit`, `biome ci .`, `strapi build` pass. `strapi start` not run (local `.env` points at Supabase).
+
+Drop a resolution once Strapi's own range reaches the patched version, so it does not pin an old one later.
+
 ## How to update
 
 ```powershell
