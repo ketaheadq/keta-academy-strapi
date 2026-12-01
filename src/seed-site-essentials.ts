@@ -8,6 +8,9 @@ import type { Core, UID } from "@strapi/strapi";
  *
  * Existing entries are never overwritten — it only creates what is absent and
  * publishes what was left as a draft, so an editor's changes survive restarts.
+ *
+ * The terms of service are left to `seedDefaultTerms` (src/legal/terms.ts),
+ * which writes the real text instead of a placeholder.
  */
 
 const SITE_NAME = "KetaLearn";
@@ -33,15 +36,6 @@ const PRIVACY_PLACEHOLDER = paragraphs(
 	"Verilerinizi üçüncü taraflara satmıyoruz. Yalnızca hizmeti yürütmek için zorunlu olan altyapı sağlayıcılarıyla (barındırma, e-posta gönderimi) paylaşıyoruz.",
 	`6698 sayılı KVKK kapsamında verilerinize erişme, bunları düzeltme ve silinmesini isteme hakkınız vardır. Talepleriniz için ${SUPPORT_EMAIL} adresine yazabilirsiniz.`,
 	"Bu metin bir taslaktır. Yayına almadan önce hukuki incelemenizden geçirin ve Strapi yönetim panelinde Content Manager → Privacy Policy altından güncelleyin.",
-);
-
-const TERMS_PLACEHOLDER = paragraphs(
-	"KetaLearn platformuna üye olarak bu koşulları kabul etmiş sayılırsınız.",
-	"Hesabınızın güvenliğinden siz sorumlusunuz. Şifrenizi kimseyle paylaşmayın ve hesabınız üzerinden yapılan işlemleri takip edin.",
-	"Platformdaki ders videoları, quizler ve yazılı içerikler KetaLearn'e aittir; izinsiz kopyalanamaz, çoğaltılamaz veya yeniden yayınlanamaz.",
-	"Hizmeti kötüye kullanan (diğer kullanıcıları rahatsız eden, içerikleri izinsiz dağıtan) hesaplar uyarı yapılmaksızın askıya alınabilir.",
-	`Sorularınız için ${SUPPORT_EMAIL} adresinden bize ulaşabilirsiniz.`,
-	"Bu metin bir taslaktır. Yayına almadan önce hukuki incelemenizden geçirin ve Strapi yönetim panelinde Content Manager → Term And Condition altından güncelleyin.",
 );
 
 type Action = "created" | "published" | "unchanged";
@@ -75,7 +69,6 @@ export async function seedSiteEssentials(strapi: Core.Strapi) {
 		["api::setting.setting", { siteName: SITE_NAME, defaultSEODescription: SEO_DESCRIPTION }],
 		["api::contact-page.contact-page", CONTACT],
 		["api::privacy-policy.privacy-policy", { text: PRIVACY_PLACEHOLDER }],
-		["api::term-and-condition.term-and-condition", { text: TERMS_PLACEHOLDER }],
 	];
 
 	const changes: string[] = [];

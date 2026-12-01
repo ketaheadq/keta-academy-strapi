@@ -5,6 +5,7 @@ import { migrateQuizProgress } from "./migrate-quiz-progress";
 import { seedDefaultPrograms } from "./program/defaults";
 import { seedBulk } from "./seed-bulk";
 import { seedDevelopment } from "./seed-development";
+import { seedSiteEssentials } from "./seed-site-essentials";
 
 interface AdvancedSettings {
 	default_role?: number;
@@ -300,6 +301,9 @@ export default {
 		} catch (error) {
 			strapi.log.error(`Could not write the default terms of service: ${(error as Error).message}`);
 		}
+
+		// ── 5b. Site single types (create if missing, publish if only drafted) ─
+		await seedSiteEssentials(strapi);
 
 		// ── 6. Default programs (only while the Program list is empty) ─────────
 		try {
