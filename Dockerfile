@@ -1,5 +1,7 @@
 # STAGE 1: Build
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
+# Node 26 images no longer bundle Yarn (Node 22's did), so install Yarn 1 to match yarn.lock
+RUN npm install -g yarn@1.22.22
 
 WORKDIR /opt/app
 COPY package.json yarn.lock .yarnrc ./
@@ -16,9 +18,11 @@ RUN --mount=type=cache,target=/root/.yarn \
 # ---
 
 # STAGE 2: Runtime
-FROM node:22-alpine
+FROM node:26-alpine
 # fontconfig + DejaVu: sharp needs a font to render the text in question SVGs
 RUN apk add --no-cache tini curl fontconfig font-dejavu
+# Yarn runs the start command (not bundled in Node 26 images)
+RUN npm install -g yarn@1.22.22
 
 RUN addgroup -g 1001 -S nodejs && adduser -S strapi -u 1001 -G nodejs
 WORKDIR /opt/app

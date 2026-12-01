@@ -1,6 +1,6 @@
 # Dependency versions
 
-Verified on 2026-12-01 against `node_modules` after `yarn install` (Yarn 1, `yarn.lock`). This inventory covers every direct runtime and development dependency; transitive packages are intentionally excluded.
+Verified on 2026-12-02 against `node_modules` after `yarn install` (Yarn 1, `yarn.lock`). This inventory covers every direct runtime and development dependency; transitive packages are intentionally excluded.
 
 ## Runtime dependencies
 
@@ -28,7 +28,7 @@ Verified on 2026-12-01 against `node_modules` after `yarn install` (Yarn 1, `yar
 | Package             | Resolved version | Why                                                                                    |
 | ------------------- | ---------------- | -------------------------------------------------------------------------------------- |
 | `@biomejs/biome`    | 2.6.9            | Lint and format; CI runs `biome ci .` (`.github/workflows/lint.yml`).                  |
-| `@types/node`       | 22.20.7          | Node.js types, kept on the runtime's major (Docker image `node:22-alpine`).            |
+| `@types/node`       | 26.6.11          | Node.js types, kept on the runtime's major (Docker image `node:26-alpine`, `.nvmrc`).  |
 | `@types/nodemailer` | 8.0.2            | Types for nodemailer.                                                                  |
 | `@types/pdfkit`     | 0.17.7           | Types for pdfkit.                                                                      |
 | `@types/react`      | 18.3.32          | React 18 types for the admin extensions, matching the React version.                   |
@@ -68,6 +68,17 @@ Take these with the Strapi release that allows them, not before.
 
 - `strapi-plugin-slugify` 2.3.8 is a Strapi 4 plugin: it pulls a second, Strapi 4 copy of `@strapi/strapi` and `@strapi/helper-plugin` into `node_modules` (the peer warnings during `yarn install`), and nothing configures it. Slugs are made in code (`src/soru-yazari/format.ts`). Candidate for removal after checking the admin panel without it.
 
+## Update 2026-12-02: Node 26
+
+The runtime moved from Node 22 to Node 26 (allowed by Strapi 5.64's `engines`: `>=22.0.0 <=26.x.x`).
+
+- `Dockerfile`: both stages on `node:26-alpine`. Node 26 images no longer bundle Yarn, so each stage installs `yarn@1.22.22` with npm.
+- `.nvmrc`: `26`, for nvm/fnm and hosts that read it. nvm-windows ignores it.
+- `@types/node`: 22.20.7 to 26.6.11, to stay on the runtime's major.
+- `tsconfig.json`: `lib` from `ES2020` to `ES2022`. `@types/node` 26 no longer declares `Array.prototype.at`, which `src/legal/terms.ts` and `src/soru-yazari/format.ts` use. `target` stays `ES2019`, so emitted code is unchanged.
+
+**Checks:** `tsc --noEmit` (no errors), `biome ci .` (no issues), `strapi build` (passes) on Node 26.11.0. The Docker image was not built locally.
+
 ## How to update
 
 ```powershell
@@ -80,4 +91,4 @@ yarn tsc --noEmit -p .
 yarn build
 ```
 
-Before taking a held package, check `npm view @strapi/strapi@latest peerDependencies`. Keep `@types/node` on the Node major in the `Dockerfile`. Update this file afterwards.
+Before taking a held package, check `npm view @strapi/strapi@latest peerDependencies`. Keep `@types/node` on the Node major in the `Dockerfile` and `.nvmrc`. Update this file afterwards.
