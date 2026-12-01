@@ -10,13 +10,6 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 			// ✅ Capture mobile params
 			const { redirect: appRedirect, mobile } = ctx.query;
 
-			console.log("🔍 Debug Info:");
-			console.log("GOOGLE_CLIENT_ID:", process.env.GOOGLE_CLIENT_ID ? "SET" : "NOT SET");
-			console.log("GOOGLE_CLIENT_SECRET:", process.env.GOOGLE_CLIENT_SECRET ? "SET" : "NOT SET");
-			console.log("GOOGLE_REDIRECT_URI:", redirectUri);
-			console.log("App Redirect:", appRedirect);
-			console.log("Mobile:", mobile);
-
 			const oauth2Client = new google.auth.OAuth2(
 				process.env.GOOGLE_CLIENT_ID,
 				process.env.GOOGLE_CLIENT_SECRET,
@@ -41,7 +34,6 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 				state, // ✅ Use encoded state
 			});
 
-			console.log("🔗 Generated Auth URL:", authUrl);
 			ctx.redirect(authUrl);
 		} catch (error) {
 			console.error("❌ Google Auth Error:", error);
@@ -68,14 +60,12 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 					isMobile = stateData.mobile === true;
 					appRedirect = stateData.redirect;
 				}
-			} catch (e) {
-				console.log("⚠️ Could not parse state:", e);
+			} catch {
+				// Bad state: fall back to the web redirect.
 			}
 
 			const redirectUri =
 				process.env.GOOGLE_REDIRECT_URI || "http://localhost:1337/api/auth/google/callback";
-
-			console.log("🔄 Callback - Using redirect URI:", redirectUri);
 
 			const oauth2Client = new google.auth.OAuth2(
 				process.env.GOOGLE_CLIENT_ID,
@@ -93,8 +83,6 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 			if (!googleUser.email) {
 				return ctx.badRequest("Email not provided by Google");
 			}
-
-			console.log("👤 Google User:", googleUser);
 
 			let user = await strapi.db.query("plugin::users-permissions.user").findOne({
 				where: { email: googleUser.email },
@@ -124,10 +112,6 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 						}),
 					},
 				});
-
-				console.log("✅ Created new user:", user.email);
-			} else {
-				console.log("✅ Found existing user:", user.email);
 			}
 
 			const jwtToken = strapi.plugin("users-permissions").service("jwt").issue({
@@ -150,14 +134,11 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 				...(user.profilePicture && { profilePicture: user.profilePicture }),
 			};
 
-			console.log("🎉 Authentication successful for:", sanitizedUser.email);
-
 			// ✅ MOBILE REDIRECT: Check if mobile + custom scheme
 			if (isMobile && appRedirect?.startsWith("ketaakademi://")) {
 				const mobileUrl = `${appRedirect}?token=${jwtToken}&user=${encodeURIComponent(
 					JSON.stringify(sanitizedUser),
 				)}&success=true`;
-				console.log("📱 Redirecting to mobile:", mobileUrl);
 				return ctx.redirect(mobileUrl);
 			}
 
@@ -169,7 +150,6 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 			callbackUrl.searchParams.set("user", JSON.stringify(sanitizedUser));
 			callbackUrl.searchParams.set("success", "true");
 
-			console.log("🔗 Redirecting to frontend:", callbackUrl.toString());
 			ctx.redirect(callbackUrl.toString());
 		} catch (error) {
 			console.error("❌ Google OAuth error:", error);
@@ -255,21 +235,15 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 		try {
 			const authHeader = ctx.request.headers.authorization;
 
-			console.log("🔍 Auth Header:", authHeader);
-
 			if (!authHeader?.startsWith("Bearer ")) {
-				console.log("❌ No valid Authorization header");
 				return ctx.unauthorized("Authorization header with Bearer token is required");
 			}
 
 			const token = authHeader.substring(7);
-			console.log("🔍 Extracted Token:", `${token.substring(0, 50)}...`);
 
 			const decoded = await strapi.plugin("users-permissions").service("jwt").verify(token);
-			console.log("✅ Token decoded successfully:", decoded);
 
 			if (!decoded?.id) {
-				console.log("❌ Invalid decoded token:", decoded);
 				return ctx.unauthorized("Invalid token");
 			}
 
@@ -279,16 +253,12 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 			});
 
 			if (!user) {
-				console.log("❌ User not found with ID:", decoded.id);
 				return ctx.unauthorized("User not found");
 			}
 
 			if (user.blocked) {
-				console.log("❌ User is blocked:", user.email);
 				return ctx.unauthorized("User is blocked");
 			}
-
-			console.log("✅ User found:", user.email);
 
 			const sanitizedUser = {
 				id: user.id,
