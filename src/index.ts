@@ -1,7 +1,6 @@
 import type { Core } from "@strapi/strapi";
 import { registerPanelRoute } from "./deneme/admin";
 import { seedDefaultTerms } from "./legal/terms";
-import { migrateQuizProgress } from "./migrate-quiz-progress";
 import { seedDefaultPrograms } from "./program/defaults";
 import { seedBulk } from "./seed-bulk";
 import { seedDevelopment } from "./seed-development";
@@ -289,35 +288,32 @@ export default {
 			}
 		}
 
-		// ── 3. Run migrations ──────────────────────────────────────────────────
-		await migrateQuizProgress(strapi);
-
-		// ── 4. Bootstrap all API permissions automatically ─────────────────────
+		// ── 3. Bootstrap all API permissions automatically ─────────────────────
 		await bootstrapPermissions(strapi);
 
-		// ── 5. Default terms of service (only while the text is empty) ─────────
+		// ── 4. Default terms of service (only while the text is empty) ─────────
 		try {
 			await seedDefaultTerms(strapi);
 		} catch (error) {
 			strapi.log.error(`Could not write the default terms of service: ${(error as Error).message}`);
 		}
 
-		// ── 5b. Site single types (create if missing, publish if only drafted) ─
+		// ── 4b. Site single types (create if missing, publish if only drafted) ─
 		await seedSiteEssentials(strapi);
 
-		// ── 6. Default programs (only while the Program list is empty) ─────────
+		// ── 5. Default programs (only while the Program list is empty) ─────────
 		try {
 			await seedDefaultPrograms(strapi);
 		} catch (error) {
 			strapi.log.error(`Could not write the default programs: ${(error as Error).message}`);
 		}
 
-		// ── 7. Optional: seed demo data ────────────────────────────────────────
+		// ── 6. Optional: seed demo data ────────────────────────────────────────
 		if (process.env.KETA_SEED_DEMO === "true") {
 			await seedDevelopment(strapi);
 		}
 
-		// ── 8. Optional: bulk dummy catalog ────────────────────────────────────
+		// ── 7. Optional: bulk dummy catalog ────────────────────────────────────
 		// KETA_SEED_BULK is the number of generated courses; lessons, quizzes,
 		// blogs, videos, admission scores and tutors scale with it.
 		const bulkCourses = Number.parseInt(process.env.KETA_SEED_BULK ?? "0", 10);

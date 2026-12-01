@@ -12,7 +12,6 @@ Verified on 2026-12-02 against `node_modules` after `yarn install` (Yarn 1, `yar
 | `@strapi/provider-upload-cloudinary` | 5.64.0           | Media uploads to Cloudinary (`UPLOAD_PROVIDER`, `config/plugins.ts`).                           |
 | `dejavu-fonts-ttf`                   | 2.37.3           | Font with Turkish letters for the PDF exam report (`src/deneme/pdf.ts`).                        |
 | `googleapis`                         | 190.0.0          | Google OAuth sign-in for the site and the app (`src/api/auth/controllers/auth.ts`).             |
-| `jsonwebtoken`                       | 9.0.3            | Verifies member JWTs in the quiz-progress migration (`src/migrate-quiz-progress.ts`).           |
 | `nodemailer`                         | 10.6.2           | SMTP e-mails to the team: report requests, ön kayıt, contact messages (`src/deneme/notify.ts`). |
 | `pdfkit`                             | 0.21.0           | Builds the PDF exam report.                                                                     |
 | `pg`                                 | 8.23.1           | PostgreSQL driver (Supabase).                                                                   |
