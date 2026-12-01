@@ -70,7 +70,7 @@ As with all large Node.js projects, dependencies are regularly audited.
 
 ### 🛠️ Maintenance
 
-- [ ] **Dependency Update**: Keep Strapi 5 and its plugins on the latest stable versions.
+- [ ] **Dependency Update**: Keep Strapi 5 and its plugins on the latest stable versions. Versions, the last update and the procedure: [docs/VERSIONS.md](docs/VERSIONS.md).
 - [ ] **Log Analytics**: Integrate with a logging service (like ELK or BetterStack) for better Ubuntu server monitoring.
 
 ---
@@ -177,6 +177,16 @@ Paid small-group programs (4–6 students) shown on the site's `/programlar` pag
 - **Consents:** both boxes are required (privacy notice, and being phoned about this pre-registration). The call is the service the parent asked for; promotional calls or messages still need İYS consent. `onaySurumu` records which consent text was shown. Have a lawyer confirm the texts before launch.
 - **No payment, no seats:** the site takes no payment and counts no seats. A camp closes by date, other programs by switching `Aktif` off.
 - **Retention:** the nightly job also deletes pre-registrations older than `DENEME_RETENTION_DAYS`, except `Kesinleşti` ones (the record of who is enrolled).
+
+## 📮 İletişim formu
+
+The contact form on the site's `/iletisim` page. Messages are kept for the admin panel and e-mailed to the team.
+
+- **Content type:** **İletişim Mesajı** — category (`genel`, `teknik_destek`, `ozel_ders`, `is_birligi`, `geri_bildirim`), name, e-mail, optional phone, subject, message, status (`Yeni` → `Yanıtlandı` / `Kapatıldı`), KVKK notice acknowledged, source, e-mail error. Private like Ön Kayıt (`PRIVATE_CONTENT_TYPES`): no REST read access, read only in the admin panel.
+- **Endpoint:** `POST /api/iletisim-mesajlari`, public, plain JSON body: `kategori`, `adSoyad`, `eposta`, optional `telefon`, `konu`, `mesaj`, `kvkkOnayi` (must be `true`), optional `kaynak`, honeypot `website`. With a member's JWT the message is linked to the account. Returns `{ data: { gonderildi: true } }`; errors are `400` / `429` with a Turkish `error.message` the site shows as is.
+- **Checks:** name 3–100 characters, a valid e-mail, phone (if given) 7–20 digits and separators, subject up to 150 characters, message 10–5000 characters; at most 5 messages per e-mail address in 24 hours; a filled honeypot gets the usual answer and nothing is stored.
+- **E-mail:** in the background to `NOTIFY_EMAIL` over the same SMTP settings as the report requests, with the sender as `Reply-To`, so the team answers straight from the inbox. A failure is stored in `Bildirim hatası`.
+- **Retention:** the nightly job deletes messages older than `DENEME_RETENTION_DAYS` (default 365).
 
 ## 🤖 Soru yazarı API'si (deneme-yazari skill)
 

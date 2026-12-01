@@ -13,7 +13,12 @@ function requireEnv(...names: string[]) {
 
 let transporter: Transporter | null = null;
 
-export async function sendTeacherEmail(subject: string, text: string): Promise<void> {
+/** `replyTo`: the sender's address, so the team can answer a contact message from the inbox. */
+export async function sendTeacherEmail(
+	subject: string,
+	text: string,
+	replyTo?: string,
+): Promise<void> {
 	const [host, port, user, pass, to] = requireEnv(
 		"SMTP_HOST",
 		"SMTP_PORT",
@@ -27,5 +32,5 @@ export async function sendTeacherEmail(subject: string, text: string): Promise<v
 		secure: Number(port) === 465,
 		auth: { user, pass },
 	});
-	await transporter.sendMail({ from: user, to, subject, text });
+	await transporter.sendMail({ from: user, to, subject, text, ...(replyTo ? { replyTo } : {}) });
 }

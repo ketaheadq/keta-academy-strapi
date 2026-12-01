@@ -22,7 +22,8 @@ type IncomingFile = {
 	size: number;
 };
 
-type SharpFn = typeof import("sharp").default;
+// sharp declares `export = sharp`, so the module type is the function itself.
+type SharpFn = typeof import("sharp");
 
 // sharp comes with Strapi's upload plugin; loaded lazily so the rest of the app doesn't need it.
 async function loadSharp(): Promise<SharpFn> {

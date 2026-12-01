@@ -1,0 +1,11 @@
+# LF everywhere, also in Windows checkouts, so Biome (CI: `biome ci .`) and git agree on line endings.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.ttf binary
+*.woff binary
+*.woff2 binary

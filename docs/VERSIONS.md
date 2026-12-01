@@ -1,0 +1,83 @@
+# Dependency versions
+
+Verified on 2026-12-01 against `node_modules` after `yarn install` (Yarn 1, `yarn.lock`). This inventory covers every direct runtime and development dependency; transitive packages are intentionally excluded.
+
+## Runtime dependencies
+
+| Package                              | Resolved version | Why                                                                                             |
+| ------------------------------------ | ---------------- | ----------------------------------------------------------------------------------------------- |
+| `@strapi/strapi`                     | 5.64.0           | The CMS: content API, admin panel, `strapi build` / `start`.                                    |
+| `@strapi/plugin-users-permissions`   | 5.64.0           | Members, JWT auth, roles; the public/authenticated permissions set up in `src/index.ts`.        |
+| `@strapi/plugin-documentation`       | 5.64.0           | OpenAPI documentation of the API.                                                               |
+| `@strapi/plugin-cloud`               | 5.64.0           | Strapi Cloud plugin, installed by the Strapi template.                                          |
+| `@strapi/provider-upload-cloudinary` | 5.64.0           | Media uploads to Cloudinary (`UPLOAD_PROVIDER`, `config/plugins.ts`).                           |
+| `dejavu-fonts-ttf`                   | 2.37.3           | Font with Turkish letters for the PDF exam report (`src/deneme/pdf.ts`).                        |
+| `googleapis`                         | 190.0.0          | Google OAuth sign-in for the site and the app (`src/api/auth/controllers/auth.ts`).             |
+| `jsonwebtoken`                       | 9.0.3            | Verifies member JWTs in the quiz-progress migration (`src/migrate-quiz-progress.ts`).           |
+| `nodemailer`                         | 10.6.2           | SMTP e-mails to the team: report requests, ön kayıt, contact messages (`src/deneme/notify.ts`). |
+| `pdfkit`                             | 0.21.0           | Builds the PDF exam report.                                                                     |
+| `pg`                                 | 8.23.1           | PostgreSQL driver (Supabase).                                                                   |
+| `react`                              | 18.3.1           | Admin panel runtime; Strapi 5.64 requires React 18 (peer `^18.0.0`).                            |
+| `react-dom`                          | 18.3.1           | Admin panel renderer; same peer range.                                                          |
+| `react-router-dom`                   | 6.30.6           | Admin panel routing; Strapi 5.64 requires `^6.30.3`.                                            |
+| `strapi-plugin-slugify`              | 2.3.8            | Not configured in `config/plugins.ts` and built for Strapi 4 (see "Open points").               |
+| `styled-components`                  | 6.7.0            | Admin panel styling; Strapi peer `^6.0.0`.                                                      |
+
+## Development dependencies
+
+| Package             | Resolved version | Why                                                                                    |
+| ------------------- | ---------------- | -------------------------------------------------------------------------------------- |
+| `@biomejs/biome`    | 2.6.9            | Lint and format; CI runs `biome ci .` (`.github/workflows/lint.yml`).                  |
+| `@types/node`       | 22.20.7          | Node.js types, kept on the runtime's major (Docker image `node:22-alpine`).            |
+| `@types/nodemailer` | 8.0.2            | Types for nodemailer.                                                                  |
+| `@types/pdfkit`     | 0.17.7           | Types for pdfkit.                                                                      |
+| `@types/react`      | 18.3.32          | React 18 types for the admin extensions, matching the React version.                   |
+| `@types/react-dom`  | 18.3.7           | React DOM 18 types.                                                                    |
+| `typescript`        | 7.0.2            | Type checking (`tsc --noEmit`). `strapi build` compiles with its own TypeScript 5.9.3. |
+
+## Update 2026-12-01
+
+`ncu -u` with the held packages excluded, then `yarn install`.
+
+| Package       | Before   | After   | Note                                                                                       |
+| ------------- | -------- | ------- | ------------------------------------------------------------------------------------------ |
+| `googleapis`  | 152.0.0  | 190.0.0 | Major. `google.auth.OAuth2` and `google.oauth2({ version: "v2" }).userinfo` are unchanged. |
+| `typescript`  | 5.9.3    | 7.0.2   | Major. Needed the tsconfig change below.                                                   |
+| `@types/node` | 20.19.43 | 22.20.7 | Major, chosen to match Node 22 in Docker instead of the offered 26.                        |
+| `nodemailer`  | 10.6.1   | 10.6.2  | Patch.                                                                                     |
+
+**Held back** (offered by `ncu`, blocked by Strapi 5.64's peer dependencies, which is also the newest Strapi):
+
+| Package                            | Stays on | Offered |
+| ---------------------------------- | -------- | ------- |
+| `react`, `react-dom`               | 18.3.1   | 19.3.1  |
+| `@types/react`, `@types/react-dom` | 18.3.x   | 19.3.x  |
+| `react-router-dom`                 | 6.30.6   | 7.18.7  |
+
+Take these with the Strapi release that allows them, not before.
+
+**Fixes made for the update:**
+
+- `tsconfig.json`: `module` and `moduleResolution` from `CommonJS` / `Node` (node10, removed in TypeScript 7) to `Node16`. The package is CommonJS, so the emitted code is unchanged (`strapi build` checked).
+- `src/soru-yazari/images.ts`: the sharp type is `typeof import("sharp")` (sharp declares `export = sharp`); `.default` no longer type-checks under Node16 resolution.
+- `.gitattributes` with `eol=lf`: 17 files were committed with CRLF, which Biome reports as misformatted; Biome rewrote them to LF and the attribute keeps Windows checkouts LF.
+
+**Checks after the update:** `biome ci .` (no issues), `tsc --noEmit` with TypeScript 7 (no errors), `strapi build` (TS compile and admin panel build pass).
+
+**Open points:**
+
+- `strapi-plugin-slugify` 2.3.8 is a Strapi 4 plugin: it pulls a second, Strapi 4 copy of `@strapi/strapi` and `@strapi/helper-plugin` into `node_modules` (the peer warnings during `yarn install`), and nothing configures it. Slugs are made in code (`src/soru-yazari/format.ts`). Candidate for removal after checking the admin panel without it.
+
+## How to update
+
+```powershell
+ncu                                        # see what is offered
+ncu -u -x react,react-dom,react-router-dom,@types/react,@types/react-dom,@types/node
+yarn install                               # no global yarn? npx -y yarn@1.22.22 install
+yarn biome check --write .                 # then fix what is left by hand
+yarn biome ci .                            # what CI runs
+yarn tsc --noEmit -p .
+yarn build
+```
+
+Before taking a held package, check `npm view @strapi/strapi@latest peerDependencies`. Keep `@types/node` on the Node major in the `Dockerfile`. Update this file afterwards.

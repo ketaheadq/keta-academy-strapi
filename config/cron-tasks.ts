@@ -7,7 +7,7 @@ export default {
 	 * Every night at 03:30: delete report requests, exam results and unconfirmed pre-registrations
 	 * older than the retention period (DENEME_RETENTION_DAYS, default 365, minimum 90 so report
 	 * links stay open at least 90 days). Confirmed pre-registrations ("Kesinleşti") are kept: they
-	 * are the record of who is enrolled.
+	 * are the record of who is enrolled. Contact-form messages follow the same period.
 	 */
 	denemeVerisiTemizligi: {
 		task: async ({ strapi }: { strapi: Core.Strapi }) => {
@@ -28,8 +28,12 @@ export default {
 				await strapi.documents(PROGRAM_UIDS.onKayit).delete({ documentId: onKayit.documentId });
 			}
 
+			const mesajlar = await strapi.db
+				.query("api::iletisim-mesaji.iletisim-mesaji")
+				.deleteMany({ where: { createdAt: { $lt: before } } });
+
 			strapi.log.info(
-				`[deneme] Retention cleanup: ${talepler.count} requests, ${sonuclar.count} results and ${eskiOnKayitlar.length} pre-registrations older than ${before.toISOString()} deleted`,
+				`[deneme] Retention cleanup: ${talepler.count} requests, ${sonuclar.count} results, ${eskiOnKayitlar.length} pre-registrations and ${mesajlar.count} contact messages older than ${before.toISOString()} deleted`,
 			);
 		},
 		options: { rule: "30 3 * * *", tz: "Europe/Istanbul" },

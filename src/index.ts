@@ -85,6 +85,9 @@ const PRIVATE_CONTENT_TYPES = new Set([
 	// Pre-registrations hold parents' phone numbers: written through the custom on-kayit route,
 	// read only in the admin panel.
 	"api::on-kayit.on-kayit",
+	// Contact messages hold e-mail addresses and phone numbers: written through the custom
+	// iletisim-mesaji route, read only in the admin panel.
+	"api::iletisim-mesaji.iletisim-mesaji",
 ]);
 
 /**
@@ -201,6 +204,11 @@ async function bootstrapPermissions(strapi: Core.Strapi) {
 	const onKayitAction = "api::on-kayit.on-kayit.submit";
 	await grantPermission(strapi, onKayitAction, publicRole.id);
 	await grantPermission(strapi, onKayitAction, authenticated.id);
+
+	// ─── Contact form (/iletisim): sent without sign-up ─────────────────────────
+	const iletisimAction = "api::iletisim-mesaji.iletisim-mesaji.submit";
+	await grantPermission(strapi, iletisimAction, publicRole.id);
+	await grantPermission(strapi, iletisimAction, authenticated.id);
 
 	strapi.log.info("✅ Permission bootstrap complete");
 }

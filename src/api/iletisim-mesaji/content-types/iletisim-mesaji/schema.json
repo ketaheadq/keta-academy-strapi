@@ -1,0 +1,63 @@
+{
+	"kind": "collectionType",
+	"collectionName": "iletisim_mesajlari",
+	"info": {
+		"singularName": "iletisim-mesaji",
+		"pluralName": "iletisim-mesajlari",
+		"displayName": "İletişim Mesajı",
+		"description": "Sitedeki iletişim formundan (/iletisim) gelen mesajlar. Yanıtlanınca durum Yanıtlandı yapılır."
+	},
+	"options": {
+		"draftAndPublish": false
+	},
+	"pluginOptions": {},
+	"attributes": {
+		"kategori": {
+			"type": "enumeration",
+			"enum": ["genel", "teknik_destek", "ozel_ders", "is_birligi", "geri_bildirim"],
+			"required": true,
+			"default": "genel"
+		},
+		"adSoyad": {
+			"type": "string",
+			"required": true
+		},
+		"eposta": {
+			"type": "email",
+			"required": true
+		},
+		"telefon": {
+			"type": "string"
+		},
+		"konu": {
+			"type": "string",
+			"required": true
+		},
+		"mesaj": {
+			"type": "text",
+			"required": true
+		},
+		"durum": {
+			"type": "enumeration",
+			"enum": ["Yeni", "Yanitlandi", "Kapatildi"],
+			"required": true,
+			"default": "Yeni"
+		},
+		"kvkkOnayi": {
+			"type": "boolean",
+			"default": false
+		},
+		"kaynak": {
+			"type": "string"
+		},
+		"bildirimHatasi": {
+			"type": "text"
+		},
+		"kullanici": {
+			"type": "relation",
+			"relation": "manyToOne",
+			"target": "plugin::users-permissions.user",
+			"private": true
+		}
+	}
+}
