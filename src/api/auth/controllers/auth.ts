@@ -1,5 +1,6 @@
 import { factories } from "@strapi/strapi";
 import { google } from "googleapis";
+import { onaySurumu } from "../../../legal/hesap-onayi";
 
 export default factories.createCoreController("plugin::users-permissions.user", ({ strapi }) => ({
 	async googleAuth(ctx) {
@@ -7,8 +8,8 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 			const redirectUri =
 				process.env.GOOGLE_REDIRECT_URI || "http://localhost:1337/api/auth/google/callback";
 
-			// ✅ Capture mobile params
-			const { redirect: appRedirect, mobile } = ctx.query;
+			// ✅ Capture mobile params, and the account-text version the visitor agreed to
+			const { redirect: appRedirect, mobile, onay } = ctx.query;
 
 			const oauth2Client = new google.auth.OAuth2(
 				process.env.GOOGLE_CLIENT_ID,
@@ -25,6 +26,7 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 			const statePayload = {
 				mobile: mobile === "true",
 				redirect: appRedirect,
+				onay: onaySurumu(onay),
 			};
 			const state = Buffer.from(JSON.stringify(statePayload)).toString("base64");
 
@@ -54,11 +56,13 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 			// ✅ Decode mobile params from state
 			let isMobile = false;
 			let appRedirect = null;
+			let onay: string | null = null;
 			try {
 				if (state && typeof state === "string") {
 					const stateData = JSON.parse(Buffer.from(state, "base64").toString("utf-8"));
 					isMobile = stateData.mobile === true;
 					appRedirect = stateData.redirect;
+					onay = onaySurumu(stateData.onay);
 				}
 			} catch {
 				// Bad state: fall back to the web redirect.
@@ -110,8 +114,15 @@ export default factories.createCoreController("plugin::users-permissions.user", 
 						...(googleUser.picture && {
 							profilePicture: googleUser.picture,
 						}),
+						// Account texts agreed to before Google (onayTarihi is set by the lifecycle).
+						...(onay && { onaySurumu: onay }),
 					},
 				});
+			} else if (onay && user.onaySurumu !== onay) {
+				// An existing user agreed to a newer version on this sign-in.
+				user = await strapi.db
+					.query("plugin::users-permissions.user")
+					.update({ where: { id: user.id }, data: { onaySurumu: onay } });
 			}
 
 			const jwtToken = strapi.plugin("users-permissions").service("jwt").issue({

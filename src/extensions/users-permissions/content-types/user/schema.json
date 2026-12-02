@@ -74,6 +74,15 @@
 		"hedef": {
 			"type": "enumeration",
 			"enum": ["okul", "lgs", "yks"]
+		},
+		"onaySurumu": {
+			"type": "string",
+			"maxLength": 20,
+			"private": true
+		},
+		"onayTarihi": {
+			"type": "datetime",
+			"private": true
 		}
 	}
 }

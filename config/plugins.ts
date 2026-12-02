@@ -19,7 +19,8 @@ export default ({ env }) => ({
 		config: {
 			// Fields a student may send when signing up, besides username, email and password.
 			// Values are still checked against the user schema (sinif 5–12, hedef enum).
-			register: { allowedFields: ["sinif", "hedef"] },
+			// onaySurumu: the account-text version they agreed to (src/legal/hesap-onayi.ts).
+			register: { allowedFields: ["sinif", "hedef", "onaySurumu"] },
 		},
 	},
 	documentation: {

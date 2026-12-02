@@ -178,6 +178,15 @@ Paid small-group programs (4–6 students) shown on the site's `/programlar` pag
 - **No payment, no seats:** the site takes no payment and counts no seats. A camp closes by date, other programs by switching `Aktif` off.
 - **Retention:** the nightly job also deletes pre-registrations older than `DENEME_RETENTION_DAYS`, except `Kesinleşti` ones (the record of who is enrolled).
 
+## 👤 Hesap metinleri (account consent)
+
+Before an account is created (e-mail sign-up, or Google sign-in, which creates it on first use) the web and the app ask for two statements: "Hizmet Şartları'nı okudum ve kabul ediyorum" and "aydınlatma metnini okudum ve anladım" (KVKK decision 2026/347: no açık rıza).
+
+- **Stored on the user:** `onaySurumu` (the text version the client showed, `HESAP_METNI_SURUMU` in the web and app) and `onayTarihi`. Both are private, so the API never returns them; read them in the admin panel.
+- **How it arrives:** `onaySurumu` in the `POST /api/auth/local/register` body (allowed in `config/plugins.ts`), or `onay` on `GET /api/auth/google`, carried through the OAuth `state`. A Google sign-in with a newer version updates an existing user.
+- **The time is the server's:** a lifecycle (`src/legal/hesap-onayi.ts`) sets `onayTarihi` whenever `onaySurumu` changes, so a client cannot backdate it. Saving a user in the admin panel without changing the version keeps the original time.
+- **Not enforced:** a sign-in without a version still works (older app builds send none); the fields just stay empty.
+
 ## 📮 İletişim formu
 
 The contact form on the site's `/iletisim` page. Messages are kept for the admin panel and e-mailed to the team.
