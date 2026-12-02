@@ -10,6 +10,9 @@ services:
     environment:
       NODE_ENV: production
       DATABASE_CLIENT: postgres
+      STRAPI_PUBLIC_URL: "${STRAPI_PUBLIC_URL:-https://admin.ketalearn.cloud}"
+      # Port 1337 is bound to 127.0.0.1, so only the host's reverse proxy reaches it.
+      STRAPI_BEHIND_PROXY: "true"
     ports:
       - "127.0.0.1:1337:1337"
     volumes:
