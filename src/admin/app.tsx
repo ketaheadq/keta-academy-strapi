@@ -1,9 +1,11 @@
 import type { StrapiApp } from "@strapi/strapi/admin";
+import favicon from "./extensions/favicon.png";
 import { PhoneIcon } from "./widgets/phone-icon";
 
 export default {
 	config: {
 		locales: ["tr"],
+		head: { favicon },
 	},
 	register(app: StrapiApp) {
 		// Admin home: the teacher's call list (program pre-registrations and deneme report requests)
