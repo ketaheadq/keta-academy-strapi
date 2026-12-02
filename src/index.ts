@@ -320,5 +320,17 @@ export default {
 		if (Number.isFinite(bulkCourses) && bulkCourses > 0) {
 			await seedBulk(strapi, bulkCourses);
 		}
+
+		// ── 8. API documentation in production ────────────────────────────────
+		// The documentation plugin only writes full_documentation.json outside
+		// production, so /documentation answered 404 on the server. Generate it
+		// at every boot so it always matches the deployed content types.
+		if (process.env.NODE_ENV === "production") {
+			try {
+				await strapi.plugin("documentation").service("documentation").generateFullDoc();
+			} catch (error) {
+				strapi.log.error(`Could not generate the API documentation: ${(error as Error).message}`);
+			}
+		}
 	},
 };
