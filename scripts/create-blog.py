@@ -46,12 +46,12 @@ Kullanım (PowerShell):
   DİKKAT: --draft verilmediğinde yazı doğrudan YAYINLANIR (REST ?status=published).
 
 Dosya düzeni:
-  content/blogs/yazim.md      → yazının markdown'ı (sen yazarsın, script üretmez)
-  content/images/yazim.jpg    → web'den bulunan veya AI ile üretilen kapak görseli
+  ../content/blogs/yazim.md   → yazının markdown'ı (sen yazarsın, script üretmez)
+  ../content/images/yazim.jpg → web'den bulunan veya AI ile üretilen kapak görseli
                                 (script buraya kaydeder; bir sonraki çalıştırmada
                                  aynı görseli bulur ve yeniden arama yapmaz)
 
-  --image VERMEZSEN script açık lisanslı bir görseli kendisi bulur, content/images
+  --image VERMEZSEN script açık lisanslı bir görseli kendisi bulur, ../content/images
   altına kaydeder ve Strapi'ye yükler. --image ./kapak.png verirsen o dosyanın
   gerçekten var olması gerekir (markdown dosyasının klasörüne göre aranır).
 
@@ -105,8 +105,9 @@ SITE_NAME = "KetaLearn"
 DEFAULT_STRAPI_URL = "https://admin.ketalearn.cloud"
 CATEGORIES = ["Lise", "Üniversite", "Mezun", "Doktora", "Üniversite Hazırlık"]
 
-# Markdown content/blogs/ altında tutulur, kapak görselleri content/images/ altına kaydedilir.
-CONTENT_ROOT = Path(__file__).resolve().parent.parent
+# İçerik strapi deposunun dışında, ketalearn/content altında tutulur:
+# markdown content/blogs/, kapak görselleri content/images/.
+CONTENT_ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_IMAGE_DIR = CONTENT_ROOT / "content" / "images"
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif")
 OPENAI_IMAGES_URL = "https://api.openai.com/v1/images/generations"

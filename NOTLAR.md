@@ -12,7 +12,7 @@ _Güncelleme: 29 Kasım 2026._
    - Deneme raporu yorumları bugün OpenRouter'dan geliyor (`src/deneme/ai.ts`, `OPENROUTER_API_KEY`, `AI_MODEL`). Bu Gemini API'sine taşınacak.
    - Blog kapak görselleri: `create-blog.py`'nin yapay zekâ görsel seçeneği bugün OpenAI istiyor. Gemini'nin görsel modeline geçirilebilir; Openverse stok fotoğrafları genel ve kalitesi değişken.
    - Anahtar `.env` dosyasına `GEMINI_API_KEY` olarak yazılacak; sohbete yazılmayacak. Canlı sunucunun ortam değişkenlerine de eklenmeli.
-4. **30 blog yazısını yayınla** (`content/blogs/`).
+4. **30 blog yazısını yayınla.** Markdown dosyaları depodan silindi (5 Aralık 2026); son hâlleri git geçmişinde `a186826` commit'inde, `content/blogs/` ve `content/images/`.
    - Canlıda hangi sayfa slug'ının kullanılacağını kontrol et. Hepsinde `demo-yazilar` yazıyor; bu yerel demo sayfası.
    - Tarih içeren yazıları (YKS 2027, Erasmus 2027, Türkiye Bursları, LGS 2027) resmî kaynaklarla doğrula.
    - Kapak görselleri: Gemini ile üret ya da stok görsel için kısa arama sorguları yaz. Uzun `imageQuery` sonuç vermiyor.

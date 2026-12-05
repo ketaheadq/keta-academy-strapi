@@ -110,7 +110,7 @@ py scripts/import-playlist.py --konu-ata --course <slug> --csv <dosya> --dry-run
 py scripts/import-playlist.py --konu-ata --course <slug> --csv <dosya>
 ```
 
-`--konu-ata` dersleri video adresinden eşler, yani aynı videolar başka bir kursta da olsa aynı CSV işe yarar. `--csv` bir klasör de olabilir (ör. `content/ders-listeleri`): içindeki bütün listeler okunur. Uzak sunucuda `--yes` (ve canlı için `--canli`) gerekir. Normal aktarım da aynı işi yapar: `zaten bu kursta` olan derslerin konusu eksikse bağlar.
+`--konu-ata` dersleri video adresinden eşler, yani aynı videolar başka bir kursta da olsa aynı CSV işe yarar. `--csv` bir klasör de olabilir (ör. `../content/ders-listeleri`, strapi klasörünün dışında): içindeki bütün listeler okunur. Uzak sunucuda `--yes` (ve canlı için `--canli`) gerekir. Normal aktarım da aynı işi yapar: `zaten bu kursta` olan derslerin konusu eksikse bağlar.
 
 ## Diğer alanlar
 
