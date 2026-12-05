@@ -18,13 +18,13 @@
 		"upgrade:dry": "npx @strapi/upgrade latest --dry"
 	},
 	"dependencies": {
-		"@strapi/plugin-documentation": "^5.64.0",
-		"@strapi/plugin-users-permissions": "5.64.0",
-		"@strapi/provider-upload-cloudinary": "^5.64.0",
-		"@strapi/strapi": "5.64.0",
+		"@strapi/plugin-documentation": "^5.65.0",
+		"@strapi/plugin-users-permissions": "5.65.0",
+		"@strapi/provider-upload-cloudinary": "^5.65.0",
+		"@strapi/strapi": "5.65.0",
 		"dejavu-fonts-ttf": "^2.37.3",
-		"googleapis": "^190.0.0",
-		"nodemailer": "^10.6.2",
+		"googleapis": "^191.0.0",
+		"nodemailer": "^10.6.3",
 		"pdfkit": "^0.21.0",
 		"pg": "^8.23.1",
 		"react": "^18.3.1",
@@ -33,7 +33,7 @@
 		"styled-components": "^6.7.0"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.9",
+		"@biomejs/biome": "2.6.10",
 		"@types/node": "^26.6.11",
 		"@types/nodemailer": "^8.0.2",
 		"@types/pdfkit": "^0.17.7",

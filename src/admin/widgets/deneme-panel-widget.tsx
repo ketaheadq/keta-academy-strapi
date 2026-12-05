@@ -64,8 +64,8 @@ export const DenemePanelWidget = () => {
 	const [error, setError] = useState(false);
 
 	useEffect(() => {
-		get("/admin/deneme-panel")
-			.then((response: { data: { data: PanelData } }) => setData(response.data.data))
+		get<{ data: PanelData }>("/admin/deneme-panel")
+			.then((response) => setData(response.data.data))
 			.catch(() => setError(true));
 	}, [get]);
 
