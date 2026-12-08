@@ -1,0 +1,23 @@
+{
+	"kind": "collectionType",
+	"collectionName": "quiz_pdfs",
+	"info": {
+		"singularName": "quiz-pdf",
+		"pluralName": "quiz-pdfs",
+		"displayName": "QuizPdf",
+		"description": "Cached printable quiz PDFs (no answer key). Managed automatically; deleted when the quiz changes."
+	},
+	"options": {
+		"draftAndPublish": false
+	},
+	"pluginOptions": {
+		"content-manager": { "visible": false },
+		"content-type-builder": { "visible": false }
+	},
+	"attributes": {
+		"quizDocumentId": { "type": "string", "required": true, "unique": true, "private": true },
+		"contentHash": { "type": "string", "required": true, "private": true },
+		"pdf": { "type": "text", "required": true, "private": true },
+		"size": { "type": "integer", "private": true }
+	}
+}

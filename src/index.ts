@@ -3,6 +3,7 @@ import { registerPanelRoute } from "./deneme/admin";
 import { stampAccountConsent } from "./legal/hesap-onayi";
 import { seedDefaultTerms } from "./legal/terms";
 import { notifyNewMembers } from "./legal/yeni-uye-bildirimi";
+import { registerQuizPdfHooks } from "./quiz-pdf/store";
 import { seedBulk } from "./seed-bulk";
 import { seedDevelopment } from "./seed-development";
 import { seedSiteEssentials } from "./seed-site-essentials";
@@ -76,6 +77,8 @@ const PRIVATE_CONTENT_TYPES = new Set([
 	"api::lesson-progress.lesson-progress",
 	"api::quiz-progress.quiz-progress",
 	"api::user-course-progress.user-course-progress",
+	// Stored quiz PDFs are served only to members through /learning/quizzes/:documentId/pdf.
+	"api::quiz-pdf.quiz-pdf",
 	// Reviews are read and written only through the custom tutor-review routes.
 	"api::tutor-review.tutor-review",
 	// Mock exams: the answer key, results and phone numbers stay behind the custom deneme routes.
@@ -160,6 +163,7 @@ async function bootstrapPermissions(strapi: Core.Strapi) {
 		"startCourse", // POST /learning/courses/:documentId/start
 		"listAttempts", // GET  /learning/quizzes/:documentId/attempts
 		"submitQuiz", // POST /learning/quizzes/:documentId/attempts
+		"quizPdf", // GET  /learning/quizzes/:documentId/pdf (printable quiz, no answer key)
 	];
 	for (const handler of learningActions) {
 		await grantPermission(strapi, `api::learning.learning.${handler}`, authenticated.id);
@@ -217,6 +221,7 @@ export default {
 		registerPanelRoute(strapi);
 		stampAccountConsent(strapi);
 		notifyNewMembers(strapi);
+		registerQuizPdfHooks(strapi);
 	},
 
 	/**

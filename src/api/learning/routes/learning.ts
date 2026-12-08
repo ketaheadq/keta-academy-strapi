@@ -27,5 +27,10 @@ export default {
 			path: "/learning/quizzes/:documentId/attempts",
 			handler: "learning.submitQuiz",
 		},
+		{
+			method: "GET",
+			path: "/learning/quizzes/:documentId/pdf",
+			handler: "learning.quizPdf",
+		},
 	],
 };

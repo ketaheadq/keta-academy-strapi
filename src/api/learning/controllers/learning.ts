@@ -1,3 +1,5 @@
+import { getQuizPdf } from "../../../quiz-pdf/store";
+
 const lessonProgress = "api::lesson-progress.lesson-progress";
 const courseProgress = "api::user-course-progress.user-course-progress";
 const quizProgress = "api::quiz-progress.quiz-progress";
@@ -304,5 +306,22 @@ export default {
 			return result;
 		});
 		if (result) ctx.body = { data: result };
+	},
+
+	/**
+	 * Printable quiz PDF (questions only, no answer key). Members only, so the file is
+	 * always taken from the site. Served from the stored copy; built and stored on first use.
+	 */
+	async quizPdf(ctx) {
+		if (!ctx.state.user) return ctx.unauthorized();
+		const documentId = String(ctx.params.documentId ?? "");
+		if (!/^[a-z0-9]{10,40}$/i.test(documentId)) return ctx.badRequest("Invalid quiz");
+		const pdf = await getQuizPdf(strapi, documentId);
+		if (!pdf) return ctx.notFound();
+		ctx.set("Content-Type", "application/pdf");
+		ctx.set("Content-Disposition", `attachment; filename="ketalearn-quiz-${documentId}.pdf"`);
+		ctx.set("Cache-Control", "private, no-store");
+		ctx.set("X-Robots-Tag", "noindex");
+		ctx.body = pdf;
 	},
 };
