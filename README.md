@@ -187,6 +187,12 @@ Before an account is created (e-mail sign-up, or Google sign-in, which creates i
 - **The time is the server's:** a lifecycle (`src/legal/hesap-onayi.ts`) sets `onayTarihi` whenever `onaySurumu` changes, so a client cannot backdate it. Saving a user in the admin panel without changing the version keeps the original time.
 - **Not enforced:** a sign-in without a version still works (older app builds send none); the fields just stay empty.
 
+## 🔔 Yeni üye bildirimi
+
+Every new member (e-mail/password or Google) is e-mailed to `NOTIFY_EMAIL` over the same SMTP settings as the report requests: e-mail, username, sign-up method, account-text version, total members and a link to the user in the admin panel (when `STRAPI_PUBLIC_URL` is set). A lifecycle in `src/legal/yeni-uye-bildirimi.ts` sends it in the background, so a mail failure only logs an error and never blocks the sign-up. Without SMTP settings (local development, demo seed) nothing is sent.
+
+The other e-mails to `NOTIFY_EMAIL`: new and re-sent pre-registrations (ön kayıt), report requests after an exam, and contact-form messages.
+
 ## 📮 İletişim formu
 
 The contact form on the site's `/iletisim` page. Messages are kept for the admin panel and e-mailed to the team.

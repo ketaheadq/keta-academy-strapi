@@ -2,6 +2,7 @@ import type { Core } from "@strapi/strapi";
 import { registerPanelRoute } from "./deneme/admin";
 import { stampAccountConsent } from "./legal/hesap-onayi";
 import { seedDefaultTerms } from "./legal/terms";
+import { notifyNewMembers } from "./legal/yeni-uye-bildirimi";
 import { seedDefaultPrograms } from "./program/defaults";
 import { seedBulk } from "./seed-bulk";
 import { seedDevelopment } from "./seed-development";
@@ -225,6 +226,7 @@ export default {
 		cascadeCourseLessonDeletes(strapi);
 		registerPanelRoute(strapi);
 		stampAccountConsent(strapi);
+		notifyNewMembers(strapi);
 	},
 
 	/**
