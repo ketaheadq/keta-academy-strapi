@@ -62,7 +62,8 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "keta_academy_dev", "-d", "keta_academy_dev"]
+      test:
+        ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "keta_academy_dev", "-d", "keta_academy_dev"]
       interval: 5s
       timeout: 3s
       retries: 12
