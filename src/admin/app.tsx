@@ -8,14 +8,13 @@ export default {
 		head: { favicon },
 	},
 	register(app: StrapiApp) {
-		// Admin home: the teacher's call list (program pre-registrations and deneme report requests)
-		// and lessons without a topic.
+		// Admin home: the teacher's call list (deneme report requests) and lessons without a topic.
 		app.widgets.register({
 			id: "deneme-panel",
 			icon: PhoneIcon,
 			title: {
 				id: "deneme-panel.title",
-				defaultMessage: "Arama listesi: ön kayıtlar ve deneme raporları",
+				defaultMessage: "Arama listesi: deneme raporları",
 			},
 			component: async () => {
 				const { DenemePanelWidget } = await import("./widgets/deneme-panel-widget");

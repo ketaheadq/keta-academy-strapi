@@ -3,7 +3,6 @@ import { registerPanelRoute } from "./deneme/admin";
 import { stampAccountConsent } from "./legal/hesap-onayi";
 import { seedDefaultTerms } from "./legal/terms";
 import { notifyNewMembers } from "./legal/yeni-uye-bildirimi";
-import { seedDefaultPrograms } from "./program/defaults";
 import { seedBulk } from "./seed-bulk";
 import { seedDevelopment } from "./seed-development";
 import { seedSiteEssentials } from "./seed-site-essentials";
@@ -84,9 +83,6 @@ const PRIVATE_CONTENT_TYPES = new Set([
 	"api::sinav-sonucu.sinav-sonucu",
 	"api::rapor-talebi.rapor-talebi",
 	"api::konu.konu",
-	// Pre-registrations hold parents' phone numbers: written through the custom on-kayit route,
-	// read only in the admin panel.
-	"api::on-kayit.on-kayit",
 	// Contact messages hold e-mail addresses and phone numbers: written through the custom
 	// iletisim-mesaji route, read only in the admin panel.
 	"api::iletisim-mesaji.iletisim-mesaji",
@@ -201,12 +197,6 @@ async function bootstrapPermissions(strapi: Core.Strapi) {
 	// Members only: their own exam results (scoped to ctx.state.user in the handler).
 	await grantPermission(strapi, "api::deneme.deneme.mine", authenticated.id);
 
-	// ─── Programs: the pre-registration form is sent without sign-up ───────────
-	// Programs themselves are ordinary public content (find + findOne, granted above).
-	const onKayitAction = "api::on-kayit.on-kayit.submit";
-	await grantPermission(strapi, onKayitAction, publicRole.id);
-	await grantPermission(strapi, onKayitAction, authenticated.id);
-
 	// ─── Contact form (/iletisim): sent without sign-up ─────────────────────────
 	const iletisimAction = "api::iletisim-mesaji.iletisim-mesaji.submit";
 	await grantPermission(strapi, iletisimAction, publicRole.id);
@@ -304,13 +294,6 @@ export default {
 
 		// ── 4b. Site single types (create if missing, publish if only drafted) ─
 		await seedSiteEssentials(strapi);
-
-		// ── 5. Default programs (only while the Program list is empty) ─────────
-		try {
-			await seedDefaultPrograms(strapi);
-		} catch (error) {
-			strapi.log.error(`Could not write the default programs: ${(error as Error).message}`);
-		}
 
 		// ── 6. Optional: seed demo data ────────────────────────────────────────
 		if (process.env.KETA_SEED_DEMO === "true") {
