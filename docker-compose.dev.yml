@@ -1,0 +1,78 @@
+# Local development. Production uses docker-compose.yml.
+#   docker compose -f docker-compose.dev.yml up -d --build
+#   docker compose -f docker-compose.dev.yml down        # keeps the data
+#   docker compose -f docker-compose.dev.yml down -v     # deletes the data
+name: keta-academy-dev-backend
+
+services:
+  strapi:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: keta-academy-dev-strapi
+    restart: unless-stopped
+    env_file: .env
+    # Always the local database, even if .env holds the Supabase values.
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: 1337
+      DATABASE_CLIENT: postgres
+      DATABASE_URL: ""
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+      DATABASE_NAME: keta_academy_dev
+      DATABASE_USERNAME: keta_academy_dev
+      DATABASE_PASSWORD: "${LOCAL_POSTGRES_PASSWORD:?Set LOCAL_POSTGRES_PASSWORD in .env}"
+      DATABASE_SSL: "false"
+      DATABASE_SCHEMA: public
+      STRAPI_PUBLIC_URL: "http://localhost:${DEV_STRAPI_PORT:-1437}"
+    ports:
+      - "127.0.0.1:${DEV_STRAPI_PORT:-1437}:1337"
+    volumes:
+      # Source comes from this folder, so schema changes made in the admin panel land in the repo.
+      - ./src:/opt/app/src
+      - ./config:/opt/app/config
+      - ./database:/opt/app/database
+      - uploads:/opt/app/public/uploads
+    tmpfs:
+      # Generated API docs: the tracked copy in the repo would change on every start.
+      - /opt/app/src/extensions/documentation
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:1337/_health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
+  # The name "db" is required: the demo seed refuses to run against any other host.
+  db:
+    image: postgres:17
+    container_name: keta-academy-dev-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keta_academy_dev
+      POSTGRES_USER: keta_academy_dev
+      POSTGRES_PASSWORD: "${LOCAL_POSTGRES_PASSWORD:?Set LOCAL_POSTGRES_PASSWORD in .env}"
+    ports:
+      - "127.0.0.1:${DEV_POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "keta_academy_dev", "-d", "keta_academy_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  postgres-data:
+    name: keta-academy-dev-postgres-data
+  uploads:
+    name: keta-academy-dev-uploads
+
+networks:
+  default:
+    name: keta-academy-dev-backend

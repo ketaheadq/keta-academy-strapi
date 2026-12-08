@@ -1,0 +1,23 @@
+# Local development image (see docker-compose.dev.yml). Production uses ./Dockerfile.
+FROM node:26-alpine
+# Node 26 images no longer bundle Yarn, so install Yarn 1 to match yarn.lock (as in ./Dockerfile)
+RUN npm install -g yarn@1.22.22
+
+# fontconfig + DejaVu: sharp needs a font to render the text in question SVGs
+RUN apk add --no-cache tini curl fontconfig font-dejavu
+
+WORKDIR /opt/app
+COPY package.json yarn.lock .yarnrc ./
+RUN --mount=type=cache,target=/usr/local/share/.cache/yarn \
+  yarn install --frozen-lockfile --ignore-engines --network-timeout 100000 --registry https://registry.npmjs.org/
+
+COPY . .
+RUN mkdir -p .tmp database/migrations public/uploads
+
+ENV NODE_ENV=development
+EXPOSE 1337
+
+ENTRYPOINT ["/sbin/tini", "--"]
+# --polling: file events from a Windows bind mount don't reach the container
+# --no-watch-admin: the admin panel is built once on start; restart after editing src/admin
+CMD ["yarn", "strapi", "develop", "--polling", "--no-watch-admin"]
