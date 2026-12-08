@@ -1,0 +1,23 @@
+{
+	"kind": "collectionType",
+	"collectionName": "deneme_pdfs",
+	"info": {
+		"singularName": "deneme-pdf",
+		"pluralName": "deneme-pdfs",
+		"displayName": "DenemePdf",
+		"description": "Cached printable mock-exam PDFs (no answer key). Managed automatically; deleted when the exam changes."
+	},
+	"options": {
+		"draftAndPublish": false
+	},
+	"pluginOptions": {
+		"content-manager": { "visible": false },
+		"content-type-builder": { "visible": false }
+	},
+	"attributes": {
+		"denemeDocumentId": { "type": "string", "required": true, "unique": true, "private": true },
+		"contentHash": { "type": "string", "required": true, "private": true },
+		"pdf": { "type": "text", "required": true, "private": true },
+		"size": { "type": "integer", "private": true }
+	}
+}

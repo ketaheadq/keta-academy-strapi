@@ -7,6 +7,8 @@ import { renderReportPdf } from "../../../deneme/pdf";
 import { normalizeMobile } from "../../../deneme/phone";
 import { createRequest, newKey, type ReportData } from "../../../deneme/report";
 import { LETTERS, parseAnswers, type QuestionForScoring, scoreExam } from "../../../deneme/scoring";
+import { getPdf } from "../../../printable-pdf/cache";
+import { denemePdf } from "../../../printable-pdf/deneme";
 
 /**
  * Public mock-exam endpoints. The answer key and solutions never leave the server:
@@ -133,6 +135,27 @@ export default {
 				})),
 			},
 		};
+	},
+
+	/**
+	 * Printable exam PDF (questions only, no answer key). Members only, so the file is always
+	 * taken from the site. Served from the stored copy; built and stored on first use.
+	 */
+	async pdf(ctx) {
+		if (!ctx.state.user) return ctx.unauthorized();
+		const deneme = await strapi.documents(UIDS.deneme).findFirst({
+			filters: { slug: ctx.params.slug },
+			status: "published",
+			fields: ["slug"],
+		});
+		if (!deneme) return ctx.notFound();
+		const pdf = await getPdf(strapi, denemePdf, deneme.documentId);
+		if (!pdf) return ctx.notFound();
+		ctx.set("Content-Type", "application/pdf");
+		ctx.set("Content-Disposition", `attachment; filename="ketalearn-${deneme.slug}.pdf"`);
+		ctx.set("Cache-Control", "private, no-store");
+		ctx.set("X-Robots-Tag", "noindex");
+		ctx.body = pdf;
 	},
 
 	/**

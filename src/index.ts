@@ -3,7 +3,9 @@ import { registerPanelRoute } from "./deneme/admin";
 import { stampAccountConsent } from "./legal/hesap-onayi";
 import { seedDefaultTerms } from "./legal/terms";
 import { notifyNewMembers } from "./legal/yeni-uye-bildirimi";
-import { registerQuizPdfHooks } from "./quiz-pdf/store";
+import { registerPdfHooks } from "./printable-pdf/cache";
+import { denemePdf } from "./printable-pdf/deneme";
+import { quizPdf } from "./printable-pdf/quiz";
 import { seedBulk } from "./seed-bulk";
 import { seedDevelopment } from "./seed-development";
 import { seedSiteEssentials } from "./seed-site-essentials";
@@ -79,6 +81,7 @@ const PRIVATE_CONTENT_TYPES = new Set([
 	"api::user-course-progress.user-course-progress",
 	// Stored quiz PDFs are served only to members through /learning/quizzes/:documentId/pdf.
 	"api::quiz-pdf.quiz-pdf",
+	"api::deneme-pdf.deneme-pdf",
 	// Reviews are read and written only through the custom tutor-review routes.
 	"api::tutor-review.tutor-review",
 	// Mock exams: the answer key, results and phone numbers stay behind the custom deneme routes.
@@ -200,6 +203,8 @@ async function bootstrapPermissions(strapi: Core.Strapi) {
 
 	// Members only: their own exam results (scoped to ctx.state.user in the handler).
 	await grantPermission(strapi, "api::deneme.deneme.mine", authenticated.id);
+	// Members only: printable exam PDF (questions only), so it is always taken from the site.
+	await grantPermission(strapi, "api::deneme.deneme.pdf", authenticated.id);
 
 	// ─── Contact form (/iletisim): sent without sign-up ─────────────────────────
 	const iletisimAction = "api::iletisim-mesaji.iletisim-mesaji.submit";
@@ -221,7 +226,7 @@ export default {
 		registerPanelRoute(strapi);
 		stampAccountConsent(strapi);
 		notifyNewMembers(strapi);
-		registerQuizPdfHooks(strapi);
+		registerPdfHooks(strapi, [quizPdf, denemePdf]);
 	},
 
 	/**

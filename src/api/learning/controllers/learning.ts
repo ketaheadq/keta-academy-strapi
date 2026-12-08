@@ -1,4 +1,5 @@
-import { getQuizPdf } from "../../../quiz-pdf/store";
+import { getPdf } from "../../../printable-pdf/cache";
+import { quizPdf } from "../../../printable-pdf/quiz";
 
 const lessonProgress = "api::lesson-progress.lesson-progress";
 const courseProgress = "api::user-course-progress.user-course-progress";
@@ -316,7 +317,7 @@ export default {
 		if (!ctx.state.user) return ctx.unauthorized();
 		const documentId = String(ctx.params.documentId ?? "");
 		if (!/^[a-z0-9]{10,40}$/i.test(documentId)) return ctx.badRequest("Invalid quiz");
-		const pdf = await getQuizPdf(strapi, documentId);
+		const pdf = await getPdf(strapi, quizPdf, documentId);
 		if (!pdf) return ctx.notFound();
 		ctx.set("Content-Type", "application/pdf");
 		ctx.set("Content-Disposition", `attachment; filename="ketalearn-quiz-${documentId}.pdf"`);
